@@ -24,6 +24,7 @@ func (h *fakeHost) PickFolder() (string, error)            { return h.folder, ni
 func (h *fakeHost) PickCloneFolder(string) (string, error) { return h.folder, nil }
 func (h *fakeHost) OpenPath(path string) error             { h.opened <- "folder:" + path; return nil }
 func (h *fakeHost) OpenTerminal(path string) error         { h.opened <- "terminal:" + path; return nil }
+func (h *fakeHost) OpenEditor(path string) error           { h.opened <- "editor:" + path; return nil }
 func (h *fakeHost) Quit()                                  { h.quit = true }
 func (h *fakeHost) SetTheme(mode string)                   { h.themes = append(h.themes, mode) }
 func appFixture(t *testing.T) (*app, *fakeHost) {

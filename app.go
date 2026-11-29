@@ -16,6 +16,7 @@ type host interface {
 	PickCloneFolder(string) (string, error)
 	OpenPath(string) error
 	OpenTerminal(string) error
+	OpenEditor(string) error
 	// Quit closes the window once requestQuit found nothing to ask about.
 	Quit()
 	// SetTheme makes native menus and tooltips follow the chosen mode.
@@ -531,7 +532,14 @@ func (a *app) cloneRepository() {
 		})
 	}()
 }
-func (a *app) openSelected(terminal bool) {
+
+const (
+	openFolder = iota
+	openTerminal
+	openEditor
+)
+
+func (a *app) openSelected(target int) {
 	w := a.current()
 	if a.busy || w == nil {
 		return
@@ -539,9 +547,12 @@ func (a *app) openSelected(terminal bool) {
 	path := w.Path
 	go func() {
 		var err error
-		if terminal {
+		switch target {
+		case openTerminal:
 			err = a.host.OpenTerminal(path)
-		} else {
+		case openEditor:
+			err = a.host.OpenEditor(path)
+		default:
 			err = a.host.OpenPath(path)
 		}
 		if err != nil {

@@ -9,7 +9,7 @@ The interface follows GitHub Desktop's layout in the quiet chrome of Nimbo and
 Tomori. The top bar has three sections: **Current repository ▾** (recent
 repositories, Add, Clone, Refresh, and the remote to use when there are several),
 **Current worktree ▾** (switch worktree, New worktree, Manage worktrees, Open
-folder, Open terminal), and one remote button showing what matters now: *Pull*
+folder, Open terminal, Open in editor), and one remote button showing what matters now: *Pull*
 when behind, *Push* when ahead, *Publish branch* without an upstream, otherwise
 *Fetch*. The sidebar has **Changes** and **Worktrees** tabs; the commit summary,
 description and **Commit to ‹branch›** button stay pinned under the file list.
@@ -34,7 +34,11 @@ System → Light → Dark (default System).
 - Browse and filter worktrees with branch, HEAD, changed files, and recent commits.
 - Show upstream ahead/behind counts using locally available refs.
 - Create worktrees with a new branch, an existing local branch, or detached HEAD.
-- Open a worktree in the file manager or external terminal.
+- Open a worktree in the file manager, a terminal or a code editor. The terminal
+  is Tomori when installed, else Terminal on macOS, PowerShell on Windows, or
+  the system terminal on Linux (`x-terminal-emulator`, GNOME Terminal, Konsole,
+  …). The editor is the first installed of Recode, VS Code, Cursor,
+  Antigravity, Windsurf, Zed and Sublime Text.
 - Lock/unlock linked worktrees and remove them while retaining their branches.
 - Remember the last ten repositories; restore the latest on launch.
 - Refresh manually or when the window regains focus.
@@ -44,7 +48,7 @@ Removal uses Git's normal protections: locked, modified, and untracked worktrees
 are refused. Kizuna never force-removes a worktree. Primary worktrees cannot be
 removed. Missing worktrees are labeled as prunable. The **Worktrees** tab lists
 worktrees with lock/unlock, removal, status, and recent commits; Open folder, Open
-terminal, and New worktree are in the worktree dropdown and the Repository menu.
+terminal, Open in editor, and New worktree are in the worktree dropdown and the Repository menu.
 
 ## Changes and remotes
 

@@ -43,11 +43,7 @@ func (a *app) view(c *ui.Context) {
 		if a.repo == nil {
 			a.welcome(c)
 		} else {
-			width, _ := c.Size()
-			sidebar := float32(300)
-			if width < 900 {
-				sidebar = 264
-			}
+			sidebar := a.paneWidth(c)
 			ui.Row(c).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
 				ui.Column(c).Width(sidebar).Shrink(0).MinHeight(0).Background(panel).BorderWidth(0, 1, 0, 0).BorderColor(softLine).Children(func() {
 					a.sidebarTabs(c)
@@ -93,7 +89,7 @@ func (a *app) statusBar(c *ui.Context) {
 func (a *app) toolbar(c *ui.Context) {
 	inset := c.TitleBar()
 	width, _ := c.Size()
-	logo := a.repo == nil || width >= 1000
+	logo := a.repo == nil
 	ui.Row(c).FillWidth().Height(max(inset.Height, 52)).Shrink(0).Padding(0, inset.Right+6, 0, inset.Left).Background(panel).BorderWidth(0, 0, 1, 0).BorderColor(softLine).DragWindow().AlignItems(ui.Stretch).Children(func() {
 		if logo {
 			ui.Row(c).Shrink(0).Padding(0, 14).Gap(9).Children(func() {
@@ -104,22 +100,24 @@ func (a *app) toolbar(c *ui.Context) {
 			})
 		}
 		if a.repo != nil {
-			// Three equal sections share what the logo and theme button leave.
-			used := float32(72 + inset.Left + inset.Right)
-			if logo {
-				used += 54
-				if width >= 1180 {
-					used += 60
-				}
-			}
-			section := min(280, (float32(width)-used)/3)
-			a.repositoryButton(c, section)
+			section := a.paneWidth(c)
+			// The first section starts after the title bar inset; trimming it
+			// keeps its right edge on the sidebar's.
+			a.repositoryButton(c, section-inset.Left)
 			a.worktreeButton(c, section)
 			a.remoteButton(c, section)
 		}
 		ui.Box(c).Grow(1)
 		a.themeButton(c)
 	})
+}
+
+// paneWidth is both the sidebar width and each toolbar section's, so the
+// repository section lines up with the Changes/Worktrees tabs below it.
+func (a *app) paneWidth(c *ui.Context) float32 {
+	inset := c.TitleBar()
+	width, _ := c.Size()
+	return min(320, (float32(width)-72-inset.Right)/3)
 }
 
 // themeButton cycles the appearance, as Nimbo's title bar button does.
@@ -218,8 +216,9 @@ func (a *app) worktreeButton(c *ui.Context, width float32) {
 		usable := !a.busy && w != nil && !w.Prunable
 		menuRow(c, icPlus, "New worktree…", "", k+"N", "New worktree", false, !a.busy, func() { a.treeMenu = false; a.startCreate() })
 		menuRow(c, icTree, "Manage worktrees", "", "", "Manage worktrees", false, true, func() { a.treeMenu = false; a.showWorktrees() })
-		menuRow(c, icFolder, "Open folder", "", "", "Open folder", false, usable, func() { a.treeMenu = false; a.openSelected(false) })
-		menuRow(c, icTerminal, "Open terminal", "", "", "Open terminal", false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(true) })
+		menuRow(c, icFolder, "Open folder", "", "", "Open folder", false, usable, func() { a.treeMenu = false; a.openSelected(openFolder) })
+		menuRow(c, icTerminal, "Open terminal", "", "", "Open terminal", false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openTerminal) })
+		menuRow(c, icCode, "Open in editor", "", "", "Open in editor", false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openEditor) })
 	})
 }
 

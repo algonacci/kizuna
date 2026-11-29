@@ -97,6 +97,7 @@ var (
 	icBranch   = icon(`<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M6 7v10M18 7c0 7-12 3-12 10"/>`)
 	icFolder   = icon(`<path d="M3 7V4h6l2 3h10v13H3Z"/>`)
 	icTerminal = icon(`<path d="m4 6 6 6-6 6m9 0h7"/>`)
+	icCode     = icon(`<path d="m8 7-5 5 5 5m8-10 5 5-5 5"/>`)
 	icPlus     = icon(`<path d="M12 5v14M5 12h14"/>`)
 	icClone    = icon(`<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>`)
 	icRefresh  = icon(`<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 6a8 8 0 0 1 14 6M18 18a8 8 0 0 1-14-6"/>`)

@@ -224,8 +224,9 @@ func (a *app) emptyState(c *ui.Context, w *worktree) {
 				usable := !a.busy && !w.Prunable
 				k := primaryKey()
 				ui.Column(c).FillWidth().Background(surface).Radius(8).Border(1, line).Children(func() {
-					suggestion(c, "Open in terminal", "Build, test or run Git commands in this worktree.", "Open terminal", "", usable && !w.Bare, func() { a.openSelected(true) })
-					suggestion(c, "Show in file manager", w.Path, "Open folder", "", usable, func() { a.openSelected(false) })
+					suggestion(c, "Open in terminal", "Build, test or run Git commands in this worktree.", "Open terminal", "", usable && !w.Bare, func() { a.openSelected(openTerminal) })
+					suggestion(c, "Open in editor", "Edit this worktree in Recode, VS Code, Cursor or another editor.", "Open editor", "", usable && !w.Bare, func() { a.openSelected(openEditor) })
+					suggestion(c, "Show in file manager", w.Path, "Open folder", "", usable, func() { a.openSelected(openFolder) })
 					suggestion(c, "Work on another branch", "Check out a branch side by side in a new worktree.", "New worktree", k+"N", !a.busy, a.startCreate)
 				})
 			})

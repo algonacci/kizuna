@@ -1,10 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 
@@ -32,33 +30,6 @@ func (d *desktop) PickCloneFolder(defaultPath string) (string, error) {
 	}
 	return paths[0], err
 }
-func (d *desktop) OpenTerminal(path string) error {
-	switch runtime.GOOS {
-	case "darwin":
-		return exec.Command("/usr/bin/open", "-a", "Terminal", path).Run()
-	case "windows":
-		cmd := exec.Command("powershell.exe", "-NoExit")
-		cmd.Dir = path
-		if err := cmd.Start(); err != nil {
-			return err
-		}
-		go cmd.Wait()
-		return nil
-	default:
-		for _, name := range []string{"x-terminal-emulator", "gnome-terminal", "konsole", "xterm"} {
-			if binary, err := exec.LookPath(name); err == nil {
-				cmd := exec.Command(binary)
-				cmd.Dir = path
-				if err = cmd.Start(); err != nil {
-					return err
-				}
-				go cmd.Wait()
-				return nil
-			}
-		}
-		return fmt.Errorf("No supported terminal found")
-	}
-}
 func (a *app) installMenu() {
 	item := func(label, key string, fn func()) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: key, Click: func(*mygo.MenuItem, *mygo.Window) { a.host.Update(fn) }}
@@ -79,8 +50,9 @@ func (a *app) installMenu() {
 			{Type: mygo.MenuItemSeparator},
 			item("Show Changes", "", a.showChanges),
 			item("Manage Worktrees", "", a.showWorktrees),
-			item("Open Folder", "", func() { a.openSelected(false) }),
-			item("Open Terminal", "", func() { a.openSelected(true) }),
+			item("Open Folder", "", func() { a.openSelected(openFolder) }),
+			item("Open Terminal", "", func() { a.openSelected(openTerminal) }),
+			item("Open in Editor", "", func() { a.openSelected(openEditor) }),
 		}},
 		{Role: mygo.RoleEditMenu}, {Role: mygo.RoleWindowMenu},
 		{Label: "Help", Submenu: []*mygo.MenuItem{item("Keyboard Shortcuts", "CmdOrCtrl+/", func() { a.keyboardHelp = true })}},
