@@ -58,6 +58,7 @@ func (a *app) changesSidebar(c *ui.Context) {
 					if a.file == ch.Path {
 						row.Background(accent.Alpha(0.14))
 					}
+					row.ContextMenu(func(m *ui.Menu) { a.fileMenu(m, w, ch) })
 					row.Children(func() {
 						checked := a.checked[ch.Path]
 						ui.Checkbox(c, &checked, "").Label("Include: " + ch.Path).Disabled(a.busy).OnChange(func() { a.checked[ch.Path] = checked })
@@ -107,11 +108,16 @@ func (a *app) diffView(c *ui.Context) {
 		a.emptyState(c, w)
 		return
 	}
+	renderDiff(c, "diff:"+a.selected+":"+a.file, a.file, a.diff, a.diffLoading)
+}
+
+// renderDiff shows one file's unified diff; key keeps its scroll its own.
+func renderDiff(c *ui.Context, key, file, diff string, loading bool) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(36).Shrink(0).Padding(0, 16).Gap(10).Background(panel).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Children(func() {
-			ui.Text(c, a.file).FontSize(12).FontWeight(600).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(a.file)
+			ui.Text(c, file).FontSize(12).FontWeight(600).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(file)
 			added, removed := 0, 0
-			for _, s := range strings.Split(a.diff, "\n") {
+			for _, s := range strings.Split(diff, "\n") {
 				if strings.HasPrefix(s, "+") && !strings.HasPrefix(s, "+++") {
 					added++
 				}
@@ -122,14 +128,14 @@ func (a *app) diffView(c *ui.Context) {
 			ui.Text(c, fmt.Sprintf("+%d", added)).Font("monospace").FontSize(11).TextColor(green)
 			ui.Text(c, fmt.Sprintf("−%d", removed)).Font("monospace").FontSize(11).TextColor(red)
 		})
-		c.Key("diff:" + a.selected + ":" + a.file)
+		c.Key(key)
 		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
 			ui.Column(c).FillWidth().Padding(8, 0).Children(func() {
-				if a.diffLoading {
+				if loading {
 					ui.Text(c, "Loading diff…").TextColor(muted).Padding(20)
 					return
 				}
-				lines := strings.Split(a.diff, "\n")
+				lines := strings.Split(diff, "\n")
 				oldLine, newLine := 0, 0
 				inHunk := false
 				for i, s := range lines {
@@ -224,8 +230,8 @@ func (a *app) emptyState(c *ui.Context, w *worktree) {
 				usable := !a.busy && !w.Prunable
 				k := primaryKey()
 				ui.Column(c).FillWidth().Background(surface).Radius(8).Border(1, line).Children(func() {
-					suggestion(c, "Open in terminal", "Build, test or run Git commands in this worktree.", "Open terminal", "", usable && !w.Bare, func() { a.openSelected(openTerminal) })
-					suggestion(c, "Open in editor", "Edit this worktree in Recode, VS Code, Cursor or another editor.", "Open editor", "", usable && !w.Bare, func() { a.openSelected(openEditor) })
+					suggestion(c, "Open in terminal", "Build, test or run Git commands in this worktree.", openLabel(a.terminalApp, "terminal"), "", usable && !w.Bare, func() { a.openSelected(openTerminal) })
+					suggestion(c, "Open in editor", "Edit this worktree's files.", openLabel(a.editorApp, "editor"), "", usable && !w.Bare, func() { a.openSelected(openEditor) })
 					suggestion(c, "Show in file manager", w.Path, "Open folder", "", usable, func() { a.openSelected(openFolder) })
 					suggestion(c, "Work on another branch", "Check out a branch side by side in a new worktree.", "New worktree", k+"N", !a.busy, a.startCreate)
 				})

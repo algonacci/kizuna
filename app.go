@@ -18,6 +18,10 @@ type host interface {
 	OpenTerminal(string) error
 	OpenEditor(string) error
 	CopyText(string) error
+	// ShowInFolder selects a file in the file manager.
+	ShowInFolder(string)
+	// AppNames are the terminal and editor the Open methods use now.
+	AppNames() (terminal, editor string)
 	// Quit closes the window once requestQuit found nothing to ask about.
 	Quit()
 	// SetTheme makes native menus and tooltips follow the chosen mode.
@@ -67,6 +71,11 @@ type app struct {
 	choiceMoved bool
 	// sidebarHidden is Primary+B's.
 	sidebarHidden bool
+	history       historyState
+	// terminalApp and editorApp name what opens, "" while unknown or none;
+	// appsChanged rebuilds the native menu, which names them too.
+	terminalApp, editorApp string
+	appsChanged            func()
 	// fullScreen enters or leaves full screen; main sets it.
 	fullScreen func()
 }
@@ -120,6 +129,7 @@ func (a *app) openRepository(path string) {
 	config := a.configPath
 	go func() {
 		r, err := loadRepository(a.ctx, path)
+		terminal, editor := a.host.AppNames()
 		var saveErr error
 		if err == nil {
 			recent = remember(recent, r.Path)
@@ -127,6 +137,7 @@ func (a *app) openRepository(path string) {
 		}
 		a.host.Update(func() {
 			a.busy = false
+			a.setApps(terminal, editor)
 			if err != nil {
 				a.report(err)
 				return
@@ -219,10 +230,10 @@ func (a *app) cycleTheme() {
 }
 
 // showChanges and showWorktrees switch the sidebar tab.
-func (a *app) showChanges() { a.managing, a.removing = false, false }
+func (a *app) showChanges() { a.managing, a.removing, a.history.shown = false, false, false }
 func (a *app) showWorktrees() {
 	if a.repo != nil {
-		a.managing = true
+		a.managing, a.history.shown = true, false
 	}
 }
 func (a *app) startCreate() {
@@ -306,6 +317,7 @@ func (a *app) runMutation(label, selected string, fn func() error) {
 }
 
 func (a *app) syncChanges(reset bool) {
+	a.syncHistory()
 	if reset {
 		a.checked = make(map[string]bool)
 		a.file = ""
@@ -549,29 +561,46 @@ const (
 	openFolder = iota
 	openTerminal
 	openEditor
+	openReveal // select a file in the file manager
 )
 
-// copyPath puts the selected worktree's folder on the clipboard. It reads
-// nothing and changes nothing, so it also works while Git runs or when the
-// folder is missing.
+// copyPath copies the selected worktree's folder. Copying reads and
+// changes nothing, so it also works while Git runs or when it is missing.
 func (a *app) copyPath() {
-	w := a.current()
-	if w == nil {
+	if w := a.current(); w != nil {
+		a.copyText(w.Path)
+	}
+}
+
+func (a *app) copyText(s string) {
+	if err := a.host.CopyText(s); err != nil {
+		a.report(fmt.Errorf("Could not copy: %w", err))
 		return
 	}
-	if err := a.host.CopyText(w.Path); err != nil {
-		a.report(fmt.Errorf("Could not copy the path: %w", err))
+	a.message, a.errorMessage = "Copied "+s, false
+}
+
+func (a *app) setApps(terminal, editor string) {
+	if terminal == a.terminalApp && editor == a.editorApp {
 		return
 	}
-	a.message, a.errorMessage = "Copied "+w.Path, false
+	a.terminalApp, a.editorApp = terminal, editor
+	if a.appsChanged != nil {
+		a.appsChanged()
+	}
 }
 
 func (a *app) openSelected(target int) {
-	w := a.current()
-	if a.busy || w == nil {
+	if w := a.current(); w != nil {
+		a.openAt(target, w.Path)
+	}
+}
+
+// openAt opens a worktree's folder or one of its files.
+func (a *app) openAt(target int, path string) {
+	if a.busy {
 		return
 	}
-	path := w.Path
 	go func() {
 		var err error
 		switch target {
@@ -579,6 +608,8 @@ func (a *app) openSelected(target int) {
 			err = a.host.OpenTerminal(path)
 		case openEditor:
 			err = a.host.OpenEditor(path)
+		case openReveal:
+			a.host.ShowInFolder(path)
 		default:
 			err = a.host.OpenPath(path)
 		}
@@ -586,4 +617,39 @@ func (a *app) openSelected(target int) {
 			a.host.Update(func() { a.report(err) })
 		}
 	}()
+}
+
+// fileMenu acts on the changed file it was opened on, selected or not.
+func (a *app) fileMenu(m *ui.Menu, w *worktree, ch change) {
+	path := filepath.Join(w.Path, filepath.FromSlash(ch.Path))
+	gone := strings.Contains(ch.Code, "D")
+	if m.Item("Copy file path").Chosen() {
+		a.copyText(path)
+	}
+	if m.Item("Copy relative path").Chosen() {
+		a.copyText(ch.Path)
+	}
+	m.Separator()
+	if m.Item(openLabel(a.editorApp, "editor")).Disabled(a.busy || gone).Chosen() {
+		a.openAt(openEditor, path)
+	}
+	if m.Item("Show in file manager").Disabled(a.busy || gone).Chosen() {
+		a.openAt(openReveal, path)
+	}
+}
+
+func (a *app) worktreeMenu(m *ui.Menu, w worktree) {
+	if m.Item("Copy path").Chosen() {
+		a.copyText(w.Path)
+	}
+	m.Separator()
+	if m.Item(openLabel(a.terminalApp, "terminal")).Disabled(a.busy || w.Prunable || w.Bare).Chosen() {
+		a.openAt(openTerminal, w.Path)
+	}
+	if m.Item(openLabel(a.editorApp, "editor")).Disabled(a.busy || w.Prunable || w.Bare).Chosen() {
+		a.openAt(openEditor, w.Path)
+	}
+	if m.Item("Open folder").Disabled(a.busy || w.Prunable).Chosen() {
+		a.openAt(openFolder, w.Path)
+	}
 }

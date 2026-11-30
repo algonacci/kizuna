@@ -24,6 +24,7 @@ func (d *desktop) PickFolder() (string, error) {
 func (d *desktop) Quit()                      { d.win.Close() }
 func (d *desktop) SetTheme(mode string)       { mygo.Theme.SetSource(mygo.ThemeSource(mode)) }
 func (d *desktop) OpenPath(path string) error { return mygo.Shell.OpenPath(path) }
+func (d *desktop) ShowInFolder(path string)   { mygo.Shell.ShowItemInFolder(path) }
 func (d *desktop) CopyText(text string) error {
 	return mygo.Clipboard.Write(transfer.TextData(text))
 }
@@ -57,11 +58,12 @@ func (a *app) installMenu() {
 			cmd("Push", "CmdOrCtrl+P", "push"),
 			{Type: mygo.MenuItemSeparator},
 			cmd("Show Changes", "", "changes"),
+			cmd("Show History", "", "history"),
 			cmd("Manage Worktrees", "", "worktrees"),
 			cmd("Copy Path", "", "copy-path"),
 			cmd("Open Folder", "", "folder"),
-			cmd("Open Terminal", "", "terminal"),
-			cmd("Open in Editor", "", "editor"),
+			cmd(openLabel(a.terminalApp, "Terminal"), "", "terminal"),
+			cmd(openLabel(a.editorApp, "Editor"), "", "editor"),
 		}},
 		{Role: mygo.RoleEditMenu},
 		// Not RoleViewMenu: its Reload would take Cmd+R from Refresh. The
@@ -93,6 +95,7 @@ func main() {
 		}
 		d.win = mygo.NewWindow(mygo.WindowOptions{Title: "Kizuna", Width: 1180, Height: 780, MinWidth: 760, MinHeight: 520, TitleBarStyle: style, TitleBarHeight: 52, Content: ui.View(a.view)})
 		a.installMenu()
+		a.appsChanged = a.installMenu
 		a.fullScreen = d.win.ToggleFullScreen
 		// Every way of closing the window (Cmd/Ctrl+W, its button, Cmd+Q,
 		// the window manager) is held here and decided by requestQuit on the

@@ -34,6 +34,14 @@ System → Light → Dark (default System).
 - Browse and filter worktrees with branch, HEAD, changed files, and recent commits.
 - Show upstream ahead/behind counts using locally available refs.
 - Create worktrees with a new branch, an existing local branch, or detached HEAD.
+- History tab: the current worktree's commits, 50 at a time, with an arrow on
+  those not pushed to the upstream, and each commit's message, files and diff.
+  Merges compare with their first parent. Reading history never touches the
+  index or the working directory.
+- Right-click a changed file (copy its path or relative path, open it in the
+  editor, show it in the file manager), a commit (copy its SHA) or a worktree.
+- Buttons and menus name the app they open, as in "Open in Tomori"; the fetch
+  button says when any worktree last fetched.
 - Copy the current worktree's path from the status bar, the worktree dropdown,
   the Worktrees detail, the Repository menu, or the command palette.
 - Open a worktree in the file manager, a terminal or a code editor. The terminal

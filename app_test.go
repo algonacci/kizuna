@@ -12,13 +12,14 @@ import (
 )
 
 type fakeHost struct {
-	queue   chan func()
-	folder  string
-	opened  chan string
-	quit    bool
-	themes  []string
-	copied  []string
-	copyErr error
+	queue            chan func()
+	folder           string
+	opened           chan string
+	quit             bool
+	themes           []string
+	copied           []string
+	copyErr          error
+	terminal, editor string
 }
 
 func (h *fakeHost) Update(fn func())                       { h.queue <- fn }
@@ -34,8 +35,10 @@ func (h *fakeHost) CopyText(s string) error {
 	h.copied = append(h.copied, s)
 	return nil
 }
-func (h *fakeHost) Quit()                { h.quit = true }
-func (h *fakeHost) SetTheme(mode string) { h.themes = append(h.themes, mode) }
+func (h *fakeHost) ShowInFolder(path string)   { h.opened <- "reveal:" + path }
+func (h *fakeHost) AppNames() (string, string) { return h.terminal, h.editor }
+func (h *fakeHost) Quit()                      { h.quit = true }
+func (h *fakeHost) SetTheme(mode string)       { h.themes = append(h.themes, mode) }
 func appFixture(t *testing.T) (*app, *fakeHost) {
 	t.Helper()
 	h := &fakeHost{queue: make(chan func(), 64), opened: make(chan string, 8)}
@@ -328,6 +331,7 @@ func snapshots(t *testing.T, out, mode string) {
 	save := func(name string) {
 		t.Helper()
 		tt.Frame()
+		tt.Advance(time.Second) // let fades finish
 		tt.Frame()
 		f, err := os.Create(filepath.Join(out, name+".png"))
 		if err != nil {
@@ -367,6 +371,8 @@ func snapshots(t *testing.T, out, mode string) {
 	a.repo.Remotes = []string{"origin"}
 	a.repo.RemoteURLs = map[string]string{"origin": "git@github.com:algonacci/kizuna.git"}
 	a.remote = "origin"
+	a.terminalApp, a.editorApp = "Tomori", "Recode"
+	a.repo.Fetched = time.Now().Add(-5 * time.Minute)
 	a.file = "app.go"
 	a.checked = map[string]bool{"app.go": true, "view.go": true, "resources/icon.png": false, "docs/old-notes.md": true}
 	a.summary = "Add changes-first workspace"
@@ -382,6 +388,16 @@ func snapshots(t *testing.T, out, mode string) {
 	a.sidebarHidden = true
 	both("no-sidebar")
 	a.sidebarHidden = false
+	a.history = historyState{shown: true, loaded: true, dir: a.selected, selected: "aaa", file: "app.go", diff: a.diff,
+		list: historyList{More: true, Commits: []historyCommit{
+			{Hash: "aaa", Short: "e7a4d01", Author: "Eric", Subject: "Build a native home for your worktrees", Time: time.Now().Add(-5 * time.Minute), Unpushed: true},
+			{Hash: "bbb", Short: "93b02ce", Author: "Eric", Subject: "Add safe Git worktree operations with a long subject", Time: time.Now().Add(-3 * time.Hour), Unpushed: true},
+			{Hash: "ccc", Short: "309631b", Author: "Eric", Subject: "Initial commit", Time: time.Now().Add(-50 * time.Hour)},
+		}},
+		detail: &commitDetail{Message: "Build a native home for your worktrees\n\nWorktrees get their own window, with the changes first.", Files: []change{{Code: "M", Path: "app.go"}, {Code: "A", Path: "resources/icon.png"}, {Code: "R", Path: "view.go", From: "window.go"}}},
+	}
+	both("history")
+	a.history = historyState{}
 	a.repoMenu = true
 	save("repository-menu")
 	a.repoMenu = false

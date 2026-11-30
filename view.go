@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -44,6 +45,8 @@ func (a *app) view(c *ui.Context) {
 						a.sidebarTabs(c)
 						if a.managing {
 							a.worktreeList(c)
+						} else if a.history.shown {
+							a.historySidebar(c)
 						} else {
 							a.changesSidebar(c)
 						}
@@ -56,6 +59,8 @@ func (a *app) view(c *ui.Context) {
 								a.detail(c, w)
 							}
 						})
+					} else if a.history.shown {
+						a.historyView(c)
 					} else {
 						a.diffView(c)
 					}
@@ -223,8 +228,8 @@ func (a *app) worktreeButton(c *ui.Context, width float32) {
 		menuRow(c, icTree, "Manage worktrees", "", "", "Manage worktrees", false, true, func() { a.treeMenu = false; a.showWorktrees() })
 		menuRow(c, icClone, "Copy path", "", "", "Copy worktree path", false, w != nil, func() { a.treeMenu = false; a.copyPath() })
 		menuRow(c, icFolder, "Open folder", "", "", "Open folder", false, usable, func() { a.treeMenu = false; a.openSelected(openFolder) })
-		menuRow(c, icTerminal, "Open terminal", "", "", "Open terminal", false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openTerminal) })
-		menuRow(c, icCode, "Open in editor", "", "", "Open in editor", false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openEditor) })
+		menuRow(c, icTerminal, openLabel(a.terminalApp, "terminal"), "", "", openLabel(a.terminalApp, "terminal"), false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openTerminal) })
+		menuRow(c, icCode, openLabel(a.editorApp, "editor"), "", "", openLabel(a.editorApp, "editor"), false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openEditor) })
 	})
 }
 
@@ -238,7 +243,7 @@ func (a *app) remoteState() (ic *ui.SVG, title, detail, action string, enabled b
 	r := a.remote
 	switch {
 	case w.Bare || w.Prunable || w.Detached:
-		ic, title, detail, action = icFetch, "Fetch "+r, "Update remote branches", "fetch"
+		ic, title, detail, action = icFetch, "Fetch "+r, fetchedLabel(a.repo.Fetched, time.Now()), "fetch"
 	case w.Upstream == "":
 		ic, title, detail, action = icPush, "Publish branch", "Push to "+r+" and track it", "push"
 	case w.Behind > 0:
@@ -250,7 +255,7 @@ func (a *app) remoteState() (ic *ui.SVG, title, detail, action string, enabled b
 	case w.Ahead > 0:
 		ic, title, detail, action = icPush, "Push "+r, fmt.Sprintf("%d commits to push", w.Ahead), "push"
 	default:
-		ic, title, detail, action = icFetch, "Fetch "+r, "Check for new commits", "fetch"
+		ic, title, detail, action = icFetch, "Fetch "+r, fetchedLabel(a.repo.Fetched, time.Now()), "fetch"
 	}
 	if a.busy && strings.HasPrefix(a.operation, "Git ") {
 		detail = "Working…"
@@ -269,6 +274,8 @@ func (a *app) remoteButton(c *ui.Context, width float32) {
 
 func (a *app) sidebarTabs(c *ui.Context) {
 	w := a.current()
+	// Three tabs and their counts do not fit a narrow sidebar.
+	roomy := a.paneWidth(c) >= 280
 	changes, trees := 0, len(a.repo.Trees)
 	if w != nil {
 		changes = len(w.Changes)
@@ -280,7 +287,8 @@ func (a *app) sidebarTabs(c *ui.Context) {
 			active bool
 			fn     func()
 		}{
-			{"Changes", changes, !a.managing, a.showChanges},
+			{"Changes", changes, !a.managing && !a.history.shown, a.showChanges},
+			{"History", 0, a.history.shown && !a.managing, a.showHistory},
 			{"Worktrees", trees, a.managing, a.showWorktrees},
 		} {
 			b := ui.ButtonBase(c).Grow(1).Basis(0).Gap(7).Center().Label(tab.label).TextColor(muted).Transition(hoverFade).BorderWidth(0, 0, 2, 0).BorderColor(ui.RGBA(0, 0, 0, 0))
@@ -291,7 +299,7 @@ func (a *app) sidebarTabs(c *ui.Context) {
 			}
 			b.OnClick(tab.fn).Children(func() {
 				ui.Text(c, tab.label).FontSize(12.5).FontWeight(600)
-				if tab.count > 0 {
+				if tab.count > 0 && roomy {
 					ui.Text(c, fmt.Sprint(tab.count)).FontSize(10.5).TextColor(muted).Padding(1, 6).Radius(8).Background(raised)
 				}
 			})
@@ -351,6 +359,7 @@ func (a *app) worktreeList(c *ui.Context) {
 					} else if b.Hovered() {
 						b.Background(raised)
 					}
+					b.ContextMenu(func(m *ui.Menu) { a.worktreeMenu(m, w) })
 					b.OnClick(func() { a.selectTree(w.Path); a.managing = true }).Children(func() {
 						ui.Icon(c, icBranch).FontSize(14).TextColor(muted).Shrink(0)
 						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {

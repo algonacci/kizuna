@@ -29,6 +29,7 @@ type repository struct {
 	Branches   []string
 	Remotes    []string
 	RemoteURLs map[string]string
+	Fetched    time.Time // the last fetch of any worktree, zero for never
 }
 
 // Arguments are always passed directly to Git; paths and refs never enter a shell.
@@ -126,6 +127,7 @@ func loadRepository(ctx context.Context, path string) (*repository, error) {
 		return nil, err
 	}
 	r := &repository{Path: strings.TrimSuffix(common, "\n"), Trees: trees}
+	r.Fetched = lastFetched(r.Path)
 	if remotes, e := git(ctx, r.Path, "remote"); e == nil {
 		r.Remotes = strings.Fields(remotes)
 	}

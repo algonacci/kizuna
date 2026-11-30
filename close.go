@@ -76,7 +76,7 @@ func (a *app) requestQuit() {
 // screen; otherwise the focus goes back where the dialog found it.
 func (a *app) cancelQuit() {
 	a.confirmQuit = false
-	if a.repo != nil && !a.managing && !a.sidebarHidden && !a.creating && !a.cloning && strings.TrimSpace(a.summary+a.description) != "" {
+	if a.repo != nil && !a.managing && !a.history.shown && !a.sidebarHidden && !a.creating && !a.cloning && strings.TrimSpace(a.summary+a.description) != "" {
 		a.summaryInput.Focus()
 	}
 }

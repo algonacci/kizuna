@@ -23,6 +23,11 @@ var tomori = []launcher{{"tomori", "Tomori", true}}
 // argument. x-terminal-emulator is the Debian/Ubuntu default terminal.
 var linuxTerminals = []string{"x-terminal-emulator", "gnome-terminal", "ptyxis", "kgx", "konsole", "xfce4-terminal", "xterm"}
 
+var linuxTerminalNames = map[string]string{
+	"x-terminal-emulator": "Terminal", "gnome-terminal": "GNOME Terminal", "ptyxis": "Ptyxis", "kgx": "Console",
+	"konsole": "Konsole", "xfce4-terminal": "Xfce Terminal", "xterm": "XTerm",
+}
+
 var editors = []launcher{
 	{"recode", "Recode", true},
 	{"code", "Visual Studio Code", false},
@@ -32,6 +37,68 @@ var editors = []launcher{
 	{"zed", "Zed", false},
 	{"zeditor", "", false},
 	{"subl", "Sublime Text", false},
+}
+
+// AppNames are the terminal and editor that would be opened now, "" when
+// there is none. They are found as OpenTerminal and OpenEditor find them.
+func (d *desktop) AppNames() (terminal, editor string) {
+	if l, _, ok := firstInstalled(tomori); ok {
+		terminal = l.name()
+	} else {
+		switch runtime.GOOS {
+		case "darwin":
+			terminal = "Terminal"
+		case "windows":
+			terminal = "PowerShell"
+		default:
+			for _, name := range linuxTerminals {
+				if _, err := exec.LookPath(name); err == nil {
+					terminal = linuxTerminalNames[name]
+					break
+				}
+			}
+		}
+	}
+	if l, _, ok := firstInstalled(editors); ok {
+		editor = l.name()
+	}
+	return terminal, editor
+}
+
+// openLabel names the app a button opens, or what kind it is.
+func openLabel(app, kind string) string {
+	if app == "" {
+		app = kind
+	}
+	return "Open in " + app
+}
+
+func (l launcher) name() string {
+	if l.bundle == "" {
+		return "Zed" // zeditor
+	}
+	return l.bundle
+}
+
+// locate is the launcher's app bundle (macOS) or executable, or "".
+func locate(l launcher) string {
+	if runtime.GOOS == "darwin" {
+		if l.bundle == "" {
+			return ""
+		}
+		return macApp(l.bundle)
+	}
+	home, _ := os.UserHomeDir()
+	return findLauncher(l, runtime.GOOS, home, os.Getenv("LOCALAPPDATA"), exec.LookPath)
+}
+
+func firstInstalled(list []launcher) (launcher, string, bool) {
+	for _, l := range list {
+		if app := locate(l); app != "" {
+			return l, app, true
+		}
+	}
+	return launcher{}, "", false
 }
 
 func (d *desktop) OpenTerminal(path string) error {
@@ -59,25 +126,25 @@ func (d *desktop) OpenEditor(path string) error {
 	return fmt.Errorf("No code editor found: install Recode, VS Code, Cursor or another editor")
 }
 
-// openWith starts the first installed launcher on path and reports whether
-// one started.
+// openWith starts the first installed launcher on path, a folder or a
+// file, and reports whether one started.
 func openWith(list []launcher, path string) bool {
-	home, _ := os.UserHomeDir()
+	dir := path
+	if !isDir(path) {
+		dir = filepath.Dir(path)
+	}
 	for _, l := range list {
-		if runtime.GOOS == "darwin" {
-			if l.bundle == "" {
-				continue
-			}
-			if app := macApp(l.bundle); app != "" {
-				// -n with --args hands the folder to a fresh process, which
-				// Tomori and Recode read from their arguments.
-				if exec.Command("/usr/bin/open", "-na", app, "--args", path).Run() == nil {
-					return true
-				}
-			}
+		app := locate(l)
+		if app == "" {
 			continue
 		}
-		if binary := findLauncher(l, runtime.GOOS, home, os.Getenv("LOCALAPPDATA"), exec.LookPath); binary != "" && start(exec.Command(binary, path), path) == nil {
+		if runtime.GOOS == "darwin" {
+			// -n with --args hands the path to a fresh process, which
+			// Tomori and Recode read from their arguments.
+			if exec.Command("/usr/bin/open", "-na", app, "--args", path).Run() == nil {
+				return true
+			}
+		} else if start(exec.Command(app, path), dir) == nil {
 			return true
 		}
 	}
