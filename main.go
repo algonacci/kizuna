@@ -34,31 +34,42 @@ func (a *app) installMenu() {
 	item := func(label, key string, fn func()) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: key, Click: func(*mygo.MenuItem, *mygo.Window) { a.host.Update(fn) }}
 	}
+	// Menu items run the catalog's commands, guards included.
+	cmd := func(label, key, id string) *mygo.MenuItem {
+		return item(label, key, func() { a.execute(id) })
+	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: "File", Submenu: []*mygo.MenuItem{
-			item("Add Repository…", "CmdOrCtrl+O", a.pickRepository),
-			item("Clone Repository…", "", a.startClone),
-			item("New Worktree…", "CmdOrCtrl+N", a.startCreate),
-			item("Refresh", "CmdOrCtrl+R", a.refresh),
+			cmd("Add Repository…", "CmdOrCtrl+O", "add"),
+			cmd("Clone Repository…", "", "clone"),
+			cmd("New Worktree…", "CmdOrCtrl+N", "create"),
+			cmd("Refresh", "CmdOrCtrl+R", "refresh"),
 			item("Close", "CmdOrCtrl+W", a.closeInner),
 		}},
 		{Label: "Repository", Submenu: []*mygo.MenuItem{
-			item("Fetch", "CmdOrCtrl+Shift+T", func() { a.remoteAction("fetch") }),
-			item("Pull", "CmdOrCtrl+Shift+P", func() { a.remoteAction("pull") }),
-			item("Push", "CmdOrCtrl+P", func() { a.remoteAction("push") }),
+			cmd("Fetch", "CmdOrCtrl+Shift+T", "fetch"),
+			cmd("Pull", "CmdOrCtrl+Shift+P", "pull"),
+			cmd("Push", "CmdOrCtrl+P", "push"),
 			{Type: mygo.MenuItemSeparator},
-			item("Show Changes", "", a.showChanges),
-			item("Manage Worktrees", "", a.showWorktrees),
-			item("Open Folder", "", func() { a.openSelected(openFolder) }),
-			item("Open Terminal", "", func() { a.openSelected(openTerminal) }),
-			item("Open in Editor", "", func() { a.openSelected(openEditor) }),
+			cmd("Show Changes", "", "changes"),
+			cmd("Manage Worktrees", "", "worktrees"),
+			cmd("Open Folder", "", "folder"),
+			cmd("Open Terminal", "", "terminal"),
+			cmd("Open in Editor", "", "editor"),
 		}},
 		{Role: mygo.RoleEditMenu},
-		// Not RoleViewMenu: its Reload would take Cmd+R from Refresh.
-		{Label: "View", Submenu: []*mygo.MenuItem{{Role: mygo.RoleToggleFullScreen}}},
+		// Not RoleViewMenu: its Reload would take Cmd+R from Refresh. The
+		// items without a key have theirs in the view.
+		{Label: "View", Submenu: []*mygo.MenuItem{
+			item("Commands…", "", a.openCommands),
+			cmd("Filter Worktrees", "", "find"),
+			cmd("Show or Hide Sidebar", "", "sidebar"),
+			{Type: mygo.MenuItemSeparator},
+			{Role: mygo.RoleToggleFullScreen},
+		}},
 		{Role: mygo.RoleWindowMenu},
-		{Label: "Help", Submenu: []*mygo.MenuItem{item("Keyboard Shortcuts", "CmdOrCtrl+/", func() { a.keyboardHelp = true })}},
+		{Label: "Help", Submenu: []*mygo.MenuItem{cmd("Keyboard Shortcuts", "CmdOrCtrl+/", "help")}},
 	}))
 }
 func main() {
@@ -77,6 +88,7 @@ func main() {
 		}
 		d.win = mygo.NewWindow(mygo.WindowOptions{Title: "Kizuna", Width: 1180, Height: 780, MinWidth: 760, MinHeight: 520, TitleBarStyle: style, TitleBarHeight: 52, Content: ui.View(a.view)})
 		a.installMenu()
+		a.fullScreen = d.win.ToggleFullScreen
 		// Every way of closing the window (Cmd/Ctrl+W, its button, Cmd+Q,
 		// the window manager) is held here and decided by requestQuit on the
 		// UI thread. A session ending cannot be held, so Git commands are

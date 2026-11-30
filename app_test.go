@@ -364,6 +364,15 @@ func snapshots(t *testing.T, out, mode string) {
 	a.diff = "diff --git a/app.go b/app.go\nindex 309631b..e7a4d01 100644\n--- a/app.go\n+++ b/app.go\n@@ -16,6 +16,10 @@ type app struct {\n     host       host\n     repo       *repository\n-    selected   string\n+    selected   string\n+    file       string\n+    diff       string\n+    checked    map[string]bool\n }\n\n@@ -109,4 +113,5 @@ func (a *app) selectTree(path string) {\n     a.selected = path\n+    a.syncChanges(true)\n }"
 	a.message = "3 worktrees · up to date"
 	both("workspace")
+	a.openCommands()
+	both("palette")
+	a.palette = false
+	a.keyboardHelp = true
+	both("shortcuts-open")
+	a.keyboardHelp = false
+	a.sidebarHidden = true
+	both("no-sidebar")
+	a.sidebarHidden = false
 	a.repoMenu = true
 	save("repository-menu")
 	a.repoMenu = false

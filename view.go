@@ -14,6 +14,7 @@ import (
 // Less frequent actions live in the two dropdowns, the native menu and
 // keyboard shortcuts.
 func (a *app) view(c *ui.Context) {
+	defer a.paletteDialog(c)
 	defer a.navigationHelp(c)
 	defer a.quitDialog(c)
 	defer a.formDialogs(c)
@@ -30,14 +31,7 @@ func (a *app) view(c *ui.Context) {
 		usePalette(lightPalette)
 	}
 	c.SetTheme(appTheme())
-	c.OnShortcut(ui.Cmd, ui.KeySlash, func() { a.keyboardHelp = true })
-	c.OnShortcut(ui.Cmd, ui.KeyO, a.pickRepository)
-	c.OnShortcut(ui.Cmd, ui.KeyN, a.startCreate)
-	c.OnShortcut(ui.Cmd, ui.KeyR, a.refresh)
-	c.OnShortcut(ui.Cmd, ui.KeyW, a.closeInner)
-	c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyT, func() { a.remoteAction("fetch") })
-	c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyP, func() { a.remoteAction("pull") })
-	c.OnShortcut(ui.Cmd, ui.KeyP, func() { a.remoteAction("push") })
+	a.shortcuts(c)
 	ui.Column(c).Fill().Background(base).Children(func() {
 		a.toolbar(c)
 		if a.repo == nil {
@@ -45,14 +39,16 @@ func (a *app) view(c *ui.Context) {
 		} else {
 			sidebar := a.paneWidth(c)
 			ui.Row(c).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
-				ui.Column(c).Width(sidebar).Shrink(0).MinHeight(0).Background(panel).BorderWidth(0, 1, 0, 0).BorderColor(softLine).Children(func() {
-					a.sidebarTabs(c)
-					if a.managing {
-						a.worktreeList(c)
-					} else {
-						a.changesSidebar(c)
-					}
-				})
+				if !a.sidebarHidden {
+					ui.Column(c).Width(sidebar).Shrink(0).MinHeight(0).Background(panel).BorderWidth(0, 1, 0, 0).BorderColor(softLine).Children(func() {
+						a.sidebarTabs(c)
+						if a.managing {
+							a.worktreeList(c)
+						} else {
+							a.changesSidebar(c)
+						}
+					})
+				}
 				ui.Column(c).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Background(canvas).Children(func() {
 					if a.managing {
 						ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
@@ -327,7 +323,7 @@ func (a *app) worktreeList(c *ui.Context) {
 	ui.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 		if len(a.repo.Trees) > 6 || a.search != "" {
 			ui.Column(c).FillWidth().Padding(10, 10, 4, 10).Children(func() {
-				ui.TextInput(c, &a.search).Placeholder("Filter worktrees").Label("Filter worktrees").FillWidth()
+				ui.TextInput(c, &a.search).Bind(&a.searchInput).Placeholder("Filter worktrees").Label("Filter worktrees").FillWidth()
 			})
 		}
 		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {

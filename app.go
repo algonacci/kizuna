@@ -57,6 +57,17 @@ type app struct {
 	// theme is the appearance mode: system, light or dark.
 	theme        string
 	summaryInput ui.Handle
+	searchInput  ui.Handle
+	// palette shows the command palette, choice is its selected row;
+	// choiceMoved scrolls to it once after an arrow key.
+	palette     bool
+	query       string
+	choice      int
+	choiceMoved bool
+	// sidebarHidden is Primary+B's.
+	sidebarHidden bool
+	// fullScreen enters or leaves full screen; main sets it.
+	fullScreen func()
 }
 
 func newApp(h host) *app {

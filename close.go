@@ -20,7 +20,7 @@ func primaryKey() string {
 // prompt — as their Cancel buttons (or Esc) do, and otherwise asks to quit. Behind a dialog it
 // does nothing; Esc closes dialogs.
 func (a *app) closeInner() {
-	if a.keyboardHelp || a.confirmQuit || a.allowClose {
+	if a.palette || a.keyboardHelp || a.confirmQuit || a.allowClose {
 		return
 	}
 	switch {
@@ -67,7 +67,7 @@ func (a *app) requestQuit() {
 		a.quit()
 		return
 	}
-	a.keyboardHelp = false
+	a.palette, a.keyboardHelp = false, false
 	a.confirmQuit = true
 }
 
@@ -76,7 +76,7 @@ func (a *app) requestQuit() {
 // screen; otherwise the focus goes back where the dialog found it.
 func (a *app) cancelQuit() {
 	a.confirmQuit = false
-	if a.repo != nil && !a.managing && !a.creating && !a.cloning && strings.TrimSpace(a.summary+a.description) != "" {
+	if a.repo != nil && !a.managing && !a.sidebarHidden && !a.creating && !a.cloning && strings.TrimSpace(a.summary+a.description) != "" {
 		a.summaryInput.Focus()
 	}
 }
