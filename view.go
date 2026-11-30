@@ -78,8 +78,17 @@ func (a *app) statusBar(c *ui.Context) {
 		ui.Text(c, a.message).FontSize(11).TextColor(color).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(a.message)
 		if w := a.current(); w != nil {
 			ui.Text(c, w.Path).FontSize(11).TextColor(faint).SingleLine().MaxWidth(360).Shrink(1).MinWidth(0).Tooltip(w.Path)
+			copyPathButton(c, "Copy path", a.copyPath)
 		}
 	})
+}
+
+func copyPathButton(c *ui.Context, label string, fn func()) {
+	b := ui.ButtonBase(c).Size(20, 20).Radius(5).Center().Shrink(0).Label(label).Tooltip(label).TextColor(muted).Transition(hoverFade)
+	if b.Hovered() {
+		b.Background(raised).TextColor(text)
+	}
+	b.OnClick(fn).Children(func() { ui.Icon(c, icClone).FontSize(12) })
 }
 
 func (a *app) toolbar(c *ui.Context) {
@@ -212,6 +221,7 @@ func (a *app) worktreeButton(c *ui.Context, width float32) {
 		usable := !a.busy && w != nil && !w.Prunable
 		menuRow(c, icPlus, "New worktree…", "", k+"N", "New worktree", false, !a.busy, func() { a.treeMenu = false; a.startCreate() })
 		menuRow(c, icTree, "Manage worktrees", "", "", "Manage worktrees", false, true, func() { a.treeMenu = false; a.showWorktrees() })
+		menuRow(c, icClone, "Copy path", "", "", "Copy worktree path", false, w != nil, func() { a.treeMenu = false; a.copyPath() })
 		menuRow(c, icFolder, "Open folder", "", "", "Open folder", false, usable, func() { a.treeMenu = false; a.openSelected(openFolder) })
 		menuRow(c, icTerminal, "Open terminal", "", "", "Open terminal", false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openTerminal) })
 		menuRow(c, icCode, "Open in editor", "", "", "Open in editor", false, usable && !w.Bare, func() { a.treeMenu = false; a.openSelected(openEditor) })
@@ -418,7 +428,10 @@ func (a *app) detail(c *ui.Context, w *worktree) {
 		ui.Row(c).FillWidth().Gap(12).Children(func() {
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(5).Children(func() {
 				ui.Text(c, branchLabel(*w)).FontSize(20).FontWeight(700).SingleLine().FillWidth().Tooltip(branchLabel(*w))
-				ui.Text(c, w.Path).FontSize(12).TextColor(muted).SingleLine().FillWidth().Tooltip(w.Path)
+				ui.Row(c).FillWidth().Gap(6).Children(func() {
+					ui.Text(c, w.Path).FontSize(12).TextColor(muted).SingleLine().Shrink(1).MinWidth(0).Tooltip(w.Path)
+					copyPathButton(c, "Copy this worktree's path", a.copyPath)
+				})
 			})
 			if !w.Main && !w.Bare {
 				ui.Row(c).Gap(8).Shrink(0).Children(func() {

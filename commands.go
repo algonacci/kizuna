@@ -37,6 +37,7 @@ func (a *app) commands() []command {
 		{"push", "Push", k + "P", ui.Cmd, ui.KeyP, remote, func() { a.remoteAction("push") }},
 		{"changes", "Show changes", "", 0, 0, repo, a.showChanges},
 		{"worktrees", "Manage worktrees", "", 0, 0, repo, a.showWorktrees},
+		{"copy-path", "Copy path", "", 0, 0, w != nil, a.copyPath},
 		{"folder", "Open folder", "", 0, 0, usable, func() { a.openSelected(openFolder) }},
 		{"terminal", "Open terminal", "", 0, 0, usable && !w.Bare, func() { a.openSelected(openTerminal) }},
 		{"editor", "Open in editor", "", 0, 0, usable && !w.Bare, func() { a.openSelected(openEditor) }},

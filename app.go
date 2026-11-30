@@ -17,6 +17,7 @@ type host interface {
 	OpenPath(string) error
 	OpenTerminal(string) error
 	OpenEditor(string) error
+	CopyText(string) error
 	// Quit closes the window once requestQuit found nothing to ask about.
 	Quit()
 	// SetTheme makes native menus and tooltips follow the chosen mode.
@@ -549,6 +550,21 @@ const (
 	openTerminal
 	openEditor
 )
+
+// copyPath puts the selected worktree's folder on the clipboard. It reads
+// nothing and changes nothing, so it also works while Git runs or when the
+// folder is missing.
+func (a *app) copyPath() {
+	w := a.current()
+	if w == nil {
+		return
+	}
+	if err := a.host.CopyText(w.Path); err != nil {
+		a.report(fmt.Errorf("Could not copy the path: %w", err))
+		return
+	}
+	a.message, a.errorMessage = "Copied "+w.Path, false
+}
 
 func (a *app) openSelected(target int) {
 	w := a.current()

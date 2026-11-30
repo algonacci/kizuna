@@ -12,11 +12,13 @@ import (
 )
 
 type fakeHost struct {
-	queue  chan func()
-	folder string
-	opened chan string
-	quit   bool
-	themes []string
+	queue   chan func()
+	folder  string
+	opened  chan string
+	quit    bool
+	themes  []string
+	copied  []string
+	copyErr error
 }
 
 func (h *fakeHost) Update(fn func())                       { h.queue <- fn }
@@ -25,8 +27,15 @@ func (h *fakeHost) PickCloneFolder(string) (string, error) { return h.folder, ni
 func (h *fakeHost) OpenPath(path string) error             { h.opened <- "folder:" + path; return nil }
 func (h *fakeHost) OpenTerminal(path string) error         { h.opened <- "terminal:" + path; return nil }
 func (h *fakeHost) OpenEditor(path string) error           { h.opened <- "editor:" + path; return nil }
-func (h *fakeHost) Quit()                                  { h.quit = true }
-func (h *fakeHost) SetTheme(mode string)                   { h.themes = append(h.themes, mode) }
+func (h *fakeHost) CopyText(s string) error {
+	if h.copyErr != nil {
+		return h.copyErr
+	}
+	h.copied = append(h.copied, s)
+	return nil
+}
+func (h *fakeHost) Quit()                { h.quit = true }
+func (h *fakeHost) SetTheme(mode string) { h.themes = append(h.themes, mode) }
 func appFixture(t *testing.T) (*app, *fakeHost) {
 	t.Helper()
 	h := &fakeHost{queue: make(chan func(), 64), opened: make(chan string, 8)}

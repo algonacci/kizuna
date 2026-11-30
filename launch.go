@@ -13,24 +13,25 @@ import (
 // folder as their first argument, like the editors after them.
 type launcher struct {
 	command string // Linux and Windows executable name
-	bundle  string // macOS application name
+	bundle  string // macOS application name; the Windows folder and .exe of own apps
+	own     bool   // a MyGo app: look where its installers put it first
 }
 
-var tomori = []launcher{{"tomori", "Tomori"}}
+var tomori = []launcher{{"tomori", "Tomori", true}}
 
 // linuxTerminals start in the folder they are run from; they take no folder
 // argument. x-terminal-emulator is the Debian/Ubuntu default terminal.
 var linuxTerminals = []string{"x-terminal-emulator", "gnome-terminal", "ptyxis", "kgx", "konsole", "xfce4-terminal", "xterm"}
 
 var editors = []launcher{
-	{"recode", "Recode"},
-	{"code", "Visual Studio Code"},
-	{"cursor", "Cursor"},
-	{"antigravity", "Antigravity"},
-	{"windsurf", "Windsurf"},
-	{"zed", "Zed"},
-	{"zeditor", ""},
-	{"subl", "Sublime Text"},
+	{"recode", "Recode", true},
+	{"code", "Visual Studio Code", false},
+	{"cursor", "Cursor", false},
+	{"antigravity", "Antigravity", false},
+	{"windsurf", "Windsurf", false},
+	{"zed", "Zed", false},
+	{"zeditor", "", false},
+	{"subl", "Sublime Text", false},
 }
 
 func (d *desktop) OpenTerminal(path string) error {
@@ -61,6 +62,7 @@ func (d *desktop) OpenEditor(path string) error {
 // openWith starts the first installed launcher on path and reports whether
 // one started.
 func openWith(list []launcher, path string) bool {
+	home, _ := os.UserHomeDir()
 	for _, l := range list {
 		if runtime.GOOS == "darwin" {
 			if l.bundle == "" {
@@ -75,7 +77,7 @@ func openWith(list []launcher, path string) bool {
 			}
 			continue
 		}
-		if binary := findCommand(l.command); binary != "" && start(exec.Command(binary, path), path) == nil {
+		if binary := findLauncher(l, runtime.GOOS, home, os.Getenv("LOCALAPPDATA"), exec.LookPath); binary != "" && start(exec.Command(binary, path), path) == nil {
 			return true
 		}
 	}
@@ -92,17 +94,36 @@ func macApp(name string) string {
 	return ""
 }
 
-// findCommand also looks in the per-user MyGo install folder, since a
-// session started from the desktop may lack ~/.local/bin on its PATH.
-func findCommand(name string) string {
-	if binary, err := exec.LookPath(name); err == nil {
-		return binary
-	}
-	if runtime.GOOS == "linux" {
-		home, _ := os.UserHomeDir()
-		if binary := filepath.Join(home, ".local", name+".app", name); isExecutable(binary) {
-			return binary
+// installedPaths are where MyGo's installers put an own app: a desktop
+// session may lack ~/.local/bin on its PATH, and the Windows installer adds
+// nothing to it.
+func installedPaths(l launcher, goos, home, localAppData string) []string {
+	switch {
+	case goos == "linux":
+		paths := []string{filepath.Join("/opt", l.command, l.command)}
+		if home != "" {
+			paths = append([]string{filepath.Join(home, ".local", l.command+".app", l.command)}, paths...)
 		}
+		return paths
+	case goos == "windows" && localAppData != "":
+		return []string{filepath.Join(localAppData, "Programs", l.bundle, l.bundle+".exe")}
+	}
+	return nil
+}
+
+func findLauncher(l launcher, goos, home, localAppData string, lookPath func(string) (string, error)) string {
+	if l.own {
+		for _, path := range installedPaths(l, goos, home, localAppData) {
+			if isExecutable(path, goos) {
+				return path
+			}
+		}
+		if goos == "linux" && l.command == "recode" {
+			return "" // on PATH it can be GNU recode, the charset converter
+		}
+	}
+	if binary, err := lookPath(l.command); err == nil {
+		return binary
 	}
 	return ""
 }
@@ -121,7 +142,8 @@ func isDir(path string) bool {
 	return err == nil && info.IsDir()
 }
 
-func isExecutable(path string) bool {
+// isExecutable: Windows files have no executable bits.
+func isExecutable(path, goos string) bool {
 	info, err := os.Stat(path)
-	return err == nil && !info.IsDir() && info.Mode()&0o111 != 0
+	return err == nil && info.Mode().IsRegular() && (goos == "windows" || info.Mode()&0o111 != 0)
 }

@@ -34,11 +34,14 @@ System → Light → Dark (default System).
 - Browse and filter worktrees with branch, HEAD, changed files, and recent commits.
 - Show upstream ahead/behind counts using locally available refs.
 - Create worktrees with a new branch, an existing local branch, or detached HEAD.
+- Copy the current worktree's path from the status bar, the worktree dropdown,
+  the Worktrees detail, the Repository menu, or the command palette.
 - Open a worktree in the file manager, a terminal or a code editor. The terminal
-  is Tomori when installed, else Terminal on macOS, PowerShell on Windows, or
+  is Tomori when installed (also when it is not on PATH), else Terminal on macOS, PowerShell on Windows, or
   the system terminal on Linux (`x-terminal-emulator`, GNOME Terminal, Konsole,
   …). The editor is the first installed of Recode, VS Code, Cursor,
-  Antigravity, Windsurf, Zed and Sublime Text.
+  Antigravity, Windsurf, Zed and Sublime Text. On Linux a `recode` found only
+  on PATH is not used: it can be GNU recode, the charset converter.
 - Lock/unlock linked worktrees and remove them while retaining their branches.
 - Remember the last ten repositories; restore the latest on launch.
 - Refresh manually or when the window regains focus.

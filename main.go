@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -23,6 +24,9 @@ func (d *desktop) PickFolder() (string, error) {
 func (d *desktop) Quit()                      { d.win.Close() }
 func (d *desktop) SetTheme(mode string)       { mygo.Theme.SetSource(mygo.ThemeSource(mode)) }
 func (d *desktop) OpenPath(path string) error { return mygo.Shell.OpenPath(path) }
+func (d *desktop) CopyText(text string) error {
+	return mygo.Clipboard.Write(transfer.TextData(text))
+}
 func (d *desktop) PickCloneFolder(defaultPath string) (string, error) {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: d.win, Title: "Choose Parent Folder for Clone", Directory: true, DefaultPath: defaultPath, ShowHiddenFiles: true})
 	if len(paths) == 0 {
@@ -54,6 +58,7 @@ func (a *app) installMenu() {
 			{Type: mygo.MenuItemSeparator},
 			cmd("Show Changes", "", "changes"),
 			cmd("Manage Worktrees", "", "worktrees"),
+			cmd("Copy Path", "", "copy-path"),
 			cmd("Open Folder", "", "folder"),
 			cmd("Open Terminal", "", "terminal"),
 			cmd("Open in Editor", "", "editor"),
