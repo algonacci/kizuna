@@ -58,7 +58,9 @@ func parseWorktrees(raw string) ([]worktree, error) {
 	for _, field := range strings.Split(raw, "\x00") {
 		key, value, _ := strings.Cut(field, " ")
 		if key == "worktree" {
-			trees = append(trees, worktree{Path: value, Main: len(trees) == 0})
+			// Git for Windows prints C:/x; the rest of Kizuna, and the
+			// paths the user picks, use the OS separator.
+			trees = append(trees, worktree{Path: filepath.FromSlash(value), Main: len(trees) == 0})
 			current = &trees[len(trees)-1]
 			continue
 		}
