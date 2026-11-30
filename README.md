@@ -84,7 +84,8 @@ go run . /absolute/path/to/repository
 Keyboard shortcuts: **Cmd/Ctrl+O** adds a repository, **Cmd/Ctrl+N** creates a
 worktree, **Cmd/Ctrl+R** refreshes, **Cmd/Ctrl+Shift+T** fetches,
 **Cmd/Ctrl+Shift+P** pulls, **Cmd/Ctrl+P** pushes, **Cmd/Ctrl+/** shows all
-shortcuts, and **Cmd/Ctrl+W** closes the open dialog or dropdown, else quits. Quitting
+shortcuts, **Ctrl+Cmd+F** (macOS) enters or exits full screen, and
+**Cmd/Ctrl+W** closes the open dialog or dropdown, else quits. Quitting
 (including the window's close button) asks first while a Git command is running
 or a commit message is typed but not committed.
 

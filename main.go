@@ -54,7 +54,10 @@ func (a *app) installMenu() {
 			item("Open Terminal", "", func() { a.openSelected(openTerminal) }),
 			item("Open in Editor", "", func() { a.openSelected(openEditor) }),
 		}},
-		{Role: mygo.RoleEditMenu}, {Role: mygo.RoleWindowMenu},
+		{Role: mygo.RoleEditMenu},
+		// Not RoleViewMenu: its Reload would take Cmd+R from Refresh.
+		{Label: "View", Submenu: []*mygo.MenuItem{{Role: mygo.RoleToggleFullScreen}}},
+		{Role: mygo.RoleWindowMenu},
 		{Label: "Help", Submenu: []*mygo.MenuItem{item("Keyboard Shortcuts", "CmdOrCtrl+/", func() { a.keyboardHelp = true })}},
 	}))
 }
