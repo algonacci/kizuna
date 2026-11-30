@@ -145,7 +145,7 @@ func openWith(list []launcher, path string) bool {
 			if exec.Command("/usr/bin/open", "-na", app, "--args", path).Run() == nil {
 				return true
 			}
-		} else if start(launchCommand(app, path), dir) == nil {
+		} else if cmd, err := launchCommand(app, path); err == nil && start(cmd, dir) == nil {
 			return true
 		}
 	}
@@ -200,12 +200,42 @@ func findLauncher(l launcher, goos, home, localAppData string, lookPath func(str
 // often batch shims (VS Code's bin\code.cmd) that cmd.exe would show in a
 // console window; the shim starts the GUI editor and exits, so the window
 // is only noise.
-func launchCommand(app, path string) *exec.Cmd {
-	cmd := exec.Command(app, path)
-	if ext := strings.ToLower(filepath.Ext(app)); ext == ".cmd" || ext == ".bat" {
-		hideConsole(cmd)
+//
+// A shim also hands path to cmd.exe, which parses & | < > ^ % ! itself, so
+// the real editor exe next to the shim is preferred, and a path cmd.exe
+// would misread is refused rather than run.
+func launchCommand(app, path string) (*exec.Cmd, error) {
+	ext := strings.ToLower(filepath.Ext(app))
+	if ext != ".cmd" && ext != ".bat" {
+		return exec.Command(app, path), nil
 	}
-	return cmd
+	if exe := shimTarget(app); exe != "" {
+		return exec.Command(exe, path), nil
+	}
+	if strings.ContainsAny(path, "&|<>^%!\"") {
+		return nil, fmt.Errorf("%s cannot open %q: cmd.exe would misread its special characters", filepath.Base(app), path)
+	}
+	return hideConsole(exec.Command(app, path)), nil
+}
+
+// shimTarget finds the GUI exe a batch shim stands for, named like the shim
+// in one of its parent folders (VS Code: bin\code.cmd -> ..\Code.exe).
+func shimTarget(shim string) string {
+	name := strings.TrimSuffix(filepath.Base(shim), filepath.Ext(shim))
+	dir := filepath.Dir(shim)
+	for range 3 {
+		dir = filepath.Dir(dir)
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return ""
+		}
+		for _, e := range entries {
+			if !e.IsDir() && strings.EqualFold(e.Name(), name+".exe") {
+				return filepath.Join(dir, e.Name())
+			}
+		}
+	}
+	return ""
 }
 
 func start(cmd *exec.Cmd, dir string) error {

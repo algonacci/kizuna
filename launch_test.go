@@ -63,3 +63,31 @@ func TestOwnAppsComeFirst(t *testing.T) {
 		t.Errorf("code: %q", got)
 	}
 }
+
+func TestBatchShimPrefersRealExe(t *testing.T) {
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shim := filepath.Join(bin, "code.cmd")
+	exe := filepath.Join(root, "Code.exe")
+	for _, p := range []string{shim, exe} {
+		if err := os.WriteFile(p, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd, err := launchCommand(shim, `C:\a & calc`)
+	if err != nil || cmd.Path != exe {
+		t.Fatalf("got %v %v, want the exe next to the shim", cmd, err)
+	}
+	if err := os.Remove(exe); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := launchCommand(shim, `C:\a & calc`); err == nil {
+		t.Fatal("a shim must not get a path cmd.exe would split")
+	}
+	if cmd, err := launchCommand(shim, `C:\plain dir`); err != nil || cmd.Path != shim {
+		t.Fatalf("plain path: %v %v", cmd, err)
+	}
+}
