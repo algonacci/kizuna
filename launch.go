@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // launcher is an app Kizuna can open a worktree in. Tomori and Recode are
@@ -144,7 +145,7 @@ func openWith(list []launcher, path string) bool {
 			if exec.Command("/usr/bin/open", "-na", app, "--args", path).Run() == nil {
 				return true
 			}
-		} else if start(exec.Command(app, path), dir) == nil {
+		} else if start(launchCommand(app, path), dir) == nil {
 			return true
 		}
 	}
@@ -193,6 +194,18 @@ func findLauncher(l launcher, goos, home, localAppData string, lookPath func(str
 		return binary
 	}
 	return ""
+}
+
+// launchCommand runs app on path. On Windows, editors found on PATH are
+// often batch shims (VS Code's bin\code.cmd) that cmd.exe would show in a
+// console window; the shim starts the GUI editor and exits, so the window
+// is only noise.
+func launchCommand(app, path string) *exec.Cmd {
+	cmd := exec.Command(app, path)
+	if ext := strings.ToLower(filepath.Ext(app)); ext == ".cmd" || ext == ".bat" {
+		hideConsole(cmd)
+	}
+	return cmd
 }
 
 func start(cmd *exec.Cmd, dir string) error {
