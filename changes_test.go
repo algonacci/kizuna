@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -42,10 +43,14 @@ func TestCommitSelectedPreservesUnselectedIndex(t *testing.T) {
 		t.Fatal(got)
 	}
 	// Literal pathspecs must not interpret wildcard and :(...) filenames.
-	writeFile(t, root, "[one].txt", "literal filename\n")
-	writeFile(t, root, ":(glob)star*.txt", "literal magic\n")
-	writeFile(t, root, "new\nfile.txt", "newline\n")
-	selected := []change{{Code: "??", Path: "[one].txt"}, {Code: "??", Path: ":(glob)star*.txt"}, {Code: "??", Path: "new\nfile.txt"}}
+	selected := []change{{Code: "??", Path: "[one].txt"}}
+	// ':', '*' and newlines cannot appear in Windows filenames.
+	if runtime.GOOS != "windows" {
+		selected = append(selected, change{Code: "??", Path: ":(glob)star*.txt"}, change{Code: "??", Path: "new\nfile.txt"})
+	}
+	for _, ch := range selected {
+		writeFile(t, root, ch.Path, "literal "+ch.Path+"\n")
+	}
 	if err := commitFiles(ctx, root, "Literal names", "", selected); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +157,9 @@ func TestCloneFetchPullPushLocalRemote(t *testing.T) {
 	if err := syncRemote(ctx, second, "pull", "origin"); err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(filepath.Join(second, "hello.txt")); string(data) != "pushed from first\n" {
+	// The clone uses the user's Git config, and Git for Windows usually
+	// sets core.autocrlf=true, so the checkout may have CRLF endings.
+	if data, _ := os.ReadFile(filepath.Join(second, "hello.txt")); strings.ReplaceAll(string(data), "\r\n", "\n") != "pushed from first\n" {
 		t.Fatalf("pull: %s", data)
 	}
 	// Publish a new branch, including upstream configuration.

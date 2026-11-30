@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -11,7 +12,8 @@ func TestOwnAppsComeFirst(t *testing.T) {
 	if tomori[0].command != "tomori" || !tomori[0].own || editors[0].command != "recode" || !editors[0].own {
 		t.Fatal("Tomori and Recode are not first")
 	}
-	onPath := func(name string) (string, error) { return filepath.Join("/usr/bin", name), nil }
+	// Built with "/" so the fake Linux PATH looks the same on every host.
+	onPath := func(name string) (string, error) { return "/usr/bin/" + name, nil }
 	offPath := func(string) (string, error) { return "", errors.New("not found") }
 	install := func(path string, mode os.FileMode) string {
 		t.Helper()
@@ -28,7 +30,8 @@ func TestOwnAppsComeFirst(t *testing.T) {
 		linux := install(filepath.Join(home, ".local", l.command+".app", l.command), 0o755)
 		// No executable bits, as on Windows.
 		windows := install(filepath.Join(local, "Programs", l.bundle, l.bundle+".exe"), 0o644)
-		if got := findLauncher(l, "linux", home, "", onPath); got != linux {
+		// NTFS has no executable bits, so a Linux install cannot be faked here.
+		if got := findLauncher(l, "linux", home, "", onPath); runtime.GOOS != "windows" && got != linux {
 			t.Errorf("%s on Linux: %q, want %q", l.command, got, linux)
 		}
 		if got := findLauncher(l, "windows", home, local, offPath); got != windows {

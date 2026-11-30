@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -58,7 +59,11 @@ func TestWorktreeLifecycleRealGit(t *testing.T) {
 		t.Fatalf("initial state: %+v", r)
 	}
 	// NUL output preserves paths which Git's line-based porcelain would quote.
-	dest := filepath.Join(filepath.Dir(path), "feature with spaces\nand newline")
+	name := "feature with spaces\nand newline"
+	if runtime.GOOS == "windows" {
+		name = "feature with spaces" // Windows filenames cannot hold a newline, here and below
+	}
+	dest := filepath.Join(filepath.Dir(path), name)
 	if err := createWorktree(ctx, r.Path, createRequest{"New branch", "feature/one", "HEAD", dest}); err != nil {
 		t.Fatal(err)
 	}
@@ -78,11 +83,15 @@ func TestWorktreeLifecycleRealGit(t *testing.T) {
 	if err := changeWorktree(ctx, r.Path, dest, "unlock"); err != nil {
 		t.Fatal(err)
 	}
-	dirty := filepath.Join(dest, "untracked\nfile.txt")
+	dirtyName := "untracked\nfile.txt"
+	if runtime.GOOS == "windows" {
+		dirtyName = "untracked file.txt"
+	}
+	dirty := filepath.Join(dest, dirtyName)
 	if err := os.WriteFile(dirty, []byte("keep me"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if got := mustLoad(t, path).Trees[1].Changes; len(got) != 1 || got[0].Path != "untracked\nfile.txt" {
+	if got := mustLoad(t, path).Trees[1].Changes; len(got) != 1 || got[0].Path != dirtyName {
 		t.Fatalf("changes: %+v", got)
 	}
 	if err := changeWorktree(ctx, r.Path, dest, "remove"); err == nil {
