@@ -46,7 +46,7 @@ func (b *cappedOutput) Write(p []byte) (int, error) {
 func gitInput(ctx context.Context, dir, input string, diff bool, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-pager", "--literal-pathspecs", "-C", dir}, args...)...)
+	cmd := hideConsole(exec.CommandContext(ctx, "git", append([]string{"--no-pager", "--literal-pathspecs", "-C", dir}, args...)...))
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	cmd.Stdin = strings.NewReader(input)
 	var out, stderr cappedOutput

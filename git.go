@@ -37,7 +37,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	argv := append([]string{"--no-pager", "-C", dir}, args...)
-	cmd := exec.CommandContext(ctx, "git", argv...)
+	cmd := hideConsole(exec.CommandContext(ctx, "git", argv...))
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
 	out, err := cmd.Output()
 	if err != nil {
