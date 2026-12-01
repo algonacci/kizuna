@@ -80,9 +80,19 @@ func (a *app) statusBar(c *ui.Context) {
 		}
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
 		ui.Text(c, a.message).FontSize(11).TextColor(color).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(a.message)
+		page := a.remotePage()
 		if w := a.current(); w != nil {
-			ui.Text(c, w.Path).FontSize(11).TextColor(faint).SingleLine().MaxWidth(360).Shrink(1).MinWidth(0).Tooltip(w.Path)
+			pathWidth := float32(360)
+			if page != "" {
+				// Two buttons in a small window: the message keeps its room.
+				width, _ := c.Size()
+				pathWidth = min(pathWidth, float32(width)-540)
+			}
+			ui.Text(c, w.Path).FontSize(11).TextColor(faint).SingleLine().MaxWidth(pathWidth).Shrink(1).MinWidth(0).Tooltip(w.Path)
 			a.copyPathText(c, "status", 20)
+		}
+		if page != "" {
+			a.viewRemoteButton(c, page, 20, false)
 		}
 	})
 }

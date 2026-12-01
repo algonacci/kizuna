@@ -19,6 +19,7 @@ type fakeHost struct {
 	themes           []string
 	copied           []string
 	copyErr          error
+	urlErr           error
 	terminal, editor string
 }
 
@@ -35,6 +36,7 @@ func (h *fakeHost) CopyText(s string) error {
 	h.copied = append(h.copied, s)
 	return nil
 }
+func (h *fakeHost) OpenURL(url string) error   { h.opened <- "url:" + url; return h.urlErr }
 func (h *fakeHost) ShowInFolder(path string)   { h.opened <- "reveal:" + path }
 func (h *fakeHost) AppNames() (string, string) { return h.terminal, h.editor }
 func (h *fakeHost) Quit()                      { h.quit = true }

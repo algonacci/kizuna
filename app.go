@@ -20,6 +20,8 @@ type host interface {
 	OpenTerminal(string) error
 	OpenEditor(string) error
 	CopyText(string) error
+	// OpenURL opens a web page in the browser.
+	OpenURL(string) error
 	// ShowInFolder selects a file in the file manager.
 	ShowInFolder(string)
 	// AppNames are the terminal and editor the Open methods use now.

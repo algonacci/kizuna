@@ -42,6 +42,7 @@ func (a *app) commands() []command {
 		{"history", "Show history", "", 0, 0, repo, a.showHistory},
 		{"worktrees", "Manage worktrees", "", 0, 0, repo, a.showWorktrees},
 		{"copy-path", "Copy path", "", 0, 0, w != nil, a.copyPath},
+		{"view-remote", "View on remote", "", 0, 0, a.remotePage() != "", a.viewRemote},
 		{"folder", "Open folder", "", 0, 0, usable, func() { a.openSelected(openFolder) }},
 		{"terminal", openLabel(a.terminalApp, "terminal"), "", 0, 0, usable && !w.Bare, func() { a.openSelected(openTerminal) }},
 		{"editor", openLabel(a.editorApp, "editor"), "", 0, 0, usable && !w.Bare, func() { a.openSelected(openEditor) }},

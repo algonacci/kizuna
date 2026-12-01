@@ -244,6 +244,9 @@ func (a *app) emptyState(c *ui.Context, w *worktree) {
 					suggestion(c, "Open in editor", "Edit this worktree's files.", openLabel(a.editorApp, "editor"), "", usable && !w.Bare, func() { a.openSelected(openEditor) })
 					suggestion(c, "Show in file manager", w.Path, "Open folder", "", usable, func() { a.openSelected(openFolder) }, func() { a.copyPathText(c, "empty", 28) })
 					suggestion(c, "Work on another branch", "Check out a branch side by side in a new worktree.", "New worktree", k+"N", !a.busy, a.startCreate)
+					if page := a.remotePage(); page != "" {
+						suggestionRow(c, "View in the browser", page, func() { a.viewRemoteButton(c, page, 30, true) })
+					}
 				})
 			})
 		})
@@ -252,11 +255,7 @@ func (a *app) emptyState(c *ui.Context, w *worktree) {
 
 // extra draws more buttons before the main one.
 func suggestion(c *ui.Context, title, detail, button, shortcut string, enabled bool, fn func(), extra ...func()) {
-	ui.Row(c).FillWidth().MinHeight(60).Padding(10, 14).Gap(12).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Children(func() {
-		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(600)
-			ui.Text(c, detail).FontSize(11.5).TextColor(muted).SingleLine().FillWidth().Tooltip(detail)
-		})
+	suggestionRow(c, title, detail, func() {
 		if shortcut != "" {
 			ui.Text(c, shortcut).FontSize(11).TextColor(faint).Shrink(0)
 		}
@@ -264,6 +263,16 @@ func suggestion(c *ui.Context, title, detail, button, shortcut string, enabled b
 			fn()
 		}
 		ui.Button(c, button).Shrink(0).Disabled(!enabled).OnClick(fn)
+	})
+}
+
+func suggestionRow(c *ui.Context, title, detail string, buttons func()) {
+	ui.Row(c).FillWidth().MinHeight(60).Padding(10, 14).Gap(12).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Children(func() {
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
+			ui.Text(c, title).FontSize(12.5).FontWeight(600)
+			ui.Text(c, detail).FontSize(11.5).TextColor(muted).SingleLine().FillWidth().Tooltip(detail)
+		})
+		buttons()
 	})
 }
 

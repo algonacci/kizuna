@@ -24,6 +24,7 @@ func (d *desktop) PickFolder() (string, error) {
 func (d *desktop) Quit()                      { d.win.Close() }
 func (d *desktop) SetTheme(mode string)       { mygo.Theme.SetSource(mygo.ThemeSource(mode)) }
 func (d *desktop) OpenPath(path string) error { return mygo.Shell.OpenPath(path) }
+func (d *desktop) OpenURL(url string) error   { return mygo.Shell.OpenExternal(url) }
 func (d *desktop) ShowInFolder(path string)   { mygo.Shell.ShowItemInFolder(path) }
 func (d *desktop) CopyText(text string) error {
 	return mygo.Clipboard.Write(transfer.TextData(text))
@@ -63,6 +64,7 @@ func (a *app) installMenu() {
 			cmd("Show History", "", "history"),
 			cmd("Manage Worktrees", "", "worktrees"),
 			cmd("Copy Path", "", "copy-path"),
+			cmd("View on Remote", "", "view-remote"),
 			cmd("Open Folder", "", "folder"),
 			cmd(openLabel(a.terminalApp, "Terminal"), "", "terminal"),
 			cmd(openLabel(a.editorApp, "Editor"), "", "editor"),

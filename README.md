@@ -49,6 +49,12 @@ System → Light → Dark (default System).
   button says when any worktree last fetched.
 - Copy the current worktree's path from the status bar, the "No local changes" page, the worktree dropdown,
   the Worktrees detail, the Repository menu, or the command palette.
+- **View on GitHub** (GitLab, Bitbucket, or "View on remote" for other hosts) in
+  the status bar and the "No local changes" page opens the chosen remote's
+  repository page in the browser; also in the Repository menu and the palette. It
+  is hidden when the remote has no web address: a local path, or an SSH host
+  without a dot, which is taken for an alias. Sign-in details in the URL are
+  never passed on.
 - Open a worktree in the file manager, a terminal or a code editor. The terminal
   is Tomori when installed (also when it is not on PATH), else Terminal on macOS, PowerShell on Windows, or
   the system terminal on Linux (`x-terminal-emulator`, GNOME Terminal, Konsole,
@@ -164,6 +170,7 @@ not substitute for testing native file dialogs and terminal launching on the OS.
 | `repository_identity.go` | Remote URL to owner/repository identity |
 | `app.go` | App state, asynchronous jobs, queued UI updates |
 | `view.go`, `changes_view.go`, `theme.go` | Native interface and palette |
+| `view_remote.go` | Remote URL to web address, and the buttons that open it |
 | `quick.go` | Commit check, post-commit card, success marks, motion |
 | `main.go` | Window, menu, folder dialog, desktop integration |
 | `config.go` | Recent repositories with atomic file replacement |
