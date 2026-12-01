@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -73,13 +72,13 @@ func (a *app) view(c *ui.Context) {
 
 func (a *app) statusBar(c *ui.Context) {
 	ui.Row(c).FillWidth().Height(26).Shrink(0).Padding(0, 14).Gap(10).Background(panel).BorderWidth(1, 0, 0, 0).BorderColor(softLine).Children(func() {
-		color := muted
+		color, dot := muted, muted
 		if a.errorMessage {
-			color = red
+			color, dot = red, red
 		} else if a.busy {
-			color = accent
+			dot = accent
 		}
-		ui.Box(c).Size(6, 6).Radius(3).Background(color).Shrink(0)
+		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
 		ui.Text(c, a.message).FontSize(11).TextColor(color).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(a.message)
 		if w := a.current(); w != nil {
 			ui.Text(c, w.Path).FontSize(11).TextColor(faint).SingleLine().MaxWidth(360).Shrink(1).MinWidth(0).Tooltip(w.Path)
@@ -244,7 +243,7 @@ func (a *app) repositoryButton(c *ui.Context, width float32) {
 			menuCaption(c, "REMOTE FOR FETCH, PULL AND PUSH")
 			for _, r := range a.repo.Remotes {
 				c.Key("remote:" + r)
-				menuRow(c, icRemote, r, a.repo.RemoteURLs[r], "", "Remote: "+r, r == a.remote, !a.busy, func() { a.remote = r; a.repoMenu = false })
+				menuRow(c, icRemote, r, redact(a.repo.RemoteURLs[r]), "", "Remote: "+r, r == a.remote, !a.busy, func() { a.remote = r; a.dropForeignFetch(); a.repoMenu = false })
 			}
 		}
 		menuSeparator(c)
@@ -300,48 +299,21 @@ func (a *app) remoteState() (ic *ui.SVG, title, detail, action string, enabled b
 	r := a.remote
 	switch {
 	case w.Bare || w.Prunable || w.Detached:
-		ic, title, detail, action = icFetch, "Fetch "+r, fetchedLabel(a.repo.Fetched, time.Now()), "fetch"
+		ic, title, detail, action = icFetch, "Fetch "+r, a.fetchDetail(), "fetch"
 	case w.Upstream == "":
 		ic, title, detail, action = icPush, "Publish branch", "Push to "+r+" and track it", "push"
 	case w.Behind > 0:
 		ic, title, action = icPull, "Pull "+r, "pull"
-		detail = fmt.Sprintf("%d commits behind", w.Behind)
+		detail = plural(w.Behind, "commit") + " behind"
 		if w.Ahead > 0 {
 			detail += fmt.Sprintf(" · %d ahead", w.Ahead)
 		}
 	case w.Ahead > 0:
-		ic, title, detail, action = icPush, "Push "+r, fmt.Sprintf("%d commits to push", w.Ahead), "push"
+		ic, title, detail, action = icPush, "Push "+r, plural(w.Ahead, "commit")+" to push", "push"
 	default:
-		ic, title, detail, action = icFetch, "Fetch "+r, fetchedLabel(a.repo.Fetched, time.Now()), "fetch"
-	}
-	if a.busy && strings.HasPrefix(a.operation, "Git ") {
-		detail = "Working…"
+		ic, title, detail, action = icFetch, "Fetch "+r, a.fetchDetail(), "fetch"
 	}
 	return ic, title, detail, action, !a.busy && !(w.Prunable && action != "fetch")
-}
-
-func (a *app) remoteButton(c *ui.Context, width float32) {
-	ic, title, detail, action, enabled := a.remoteState()
-	label := title
-	icon := func() {
-		color := muted
-		if action == "push" && enabled {
-			color = accent // something is ready to push
-		}
-		ui.Icon(c, ic).FontSize(16).TextColor(color).Shrink(0)
-	}
-	if running := a.runningRemote(); running != "" {
-		title = remoteDoing[running]
-		icon = func() { busyIcon(c, ic, 16) }
-	} else if showing(c, &a.remoteFlash, a.currentKey()) {
-		title = a.remoteFlash.text
-		icon = func() { ui.Icon(c, icCheck).FontSize(16).TextColor(green).Shrink(0) }
-	}
-	b := barButtonWith(c, icon, detail, title, label, width, false, enabled, false).Shrink(1).MinWidth(96)
-	if w := a.current(); w != nil && w.Upstream != "" {
-		b.Tooltip(fmt.Sprintf("%s · ↑%d ↓%d", w.Upstream, w.Ahead, w.Behind))
-	}
-	b.OnClick(func() { a.remoteAction(action) })
 }
 
 func (a *app) sidebarTabs(c *ui.Context) {
@@ -363,12 +335,16 @@ func (a *app) sidebarTabs(c *ui.Context) {
 			{"History", 0, a.history.shown && !a.managing, a.showHistory},
 			{"Worktrees", trees, a.managing, a.showWorktrees},
 		} {
-			b := ui.ButtonBase(c).Grow(1).Basis(0).Gap(7).Center().Label(tab.label).TextColor(muted).Transition(hoverFade).BorderWidth(0, 0, 2, 0).BorderColor(ui.RGBA(0, 0, 0, 0))
+			c.Key("tab:" + tab.label)
+			b := ui.ButtonBase(c).Grow(1).Basis(0).Gap(7).Center().Label(tab.label).Transition(hoverFade).BorderWidth(0, 0, 2, 0).BorderColor(ui.RGBA(0, 0, 0, 0))
+			on := float32(0)
 			if tab.active {
-				b.TextColor(text).BorderColor(accent)
+				b.BorderColor(accent)
+				on = 1
 			} else if b.Hovered() {
-				b.TextColor(text)
+				on = 1
 			}
+			b.TextColor(muted.Mix(text, b.Animate("on", on, hoverFade.Duration)))
 			b.OnClick(tab.fn).Children(func() {
 				ui.Text(c, tab.label).FontSize(12.5).FontWeight(600)
 				if tab.count > 0 && roomy {
@@ -427,8 +403,12 @@ func (a *app) worktreeList(c *ui.Context) {
 					count++
 					c.Key(w.Path)
 					b := ui.ButtonBase(c).FillWidth().Height(50).Padding(0, 10).Gap(10).Radius(6).Justify(ui.Start).Label("Worktree: " + w.Path).Tooltip(w.Path).Disabled(a.busy).TextColor(text).Transition(hoverFade)
+					dim := faint
+					if a.selected == w.Path || b.Hovered() {
+						dim = muted
+					}
 					if a.selected == w.Path {
-						b.Background(accent.Alpha(0.13))
+						b.Background(chosen)
 					} else if b.Hovered() {
 						b.Background(raised)
 					}
@@ -437,7 +417,7 @@ func (a *app) worktreeList(c *ui.Context) {
 						ui.Icon(c, icBranch).FontSize(14).TextColor(muted).Shrink(0)
 						ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
 							ui.Text(c, branchLabel(w)).FontSize(12.5).FontWeight(600).SingleLine().FillWidth()
-							ui.Text(c, filepath.Base(w.Path)).FontSize(10.5).TextColor(faint).SingleLine().FillWidth()
+							ui.Text(c, filepath.Base(w.Path)).FontSize(10.5).TextColor(dim).SingleLine().FillWidth()
 						})
 						if w.Locked {
 							ui.Icon(c, icLock).FontSize(12).TextColor(amber).Shrink(0).Tooltip("Locked")
@@ -546,7 +526,9 @@ func (a *app) detail(c *ui.Context, w *worktree) {
 				}
 			})
 			if w.Head != "" {
-				infoRow(c, "Commit", func() { ui.Text(c, w.Head[:min(10, len(w.Head))]).Font("monospace").FontSize(11.5).TextColor(accent) })
+				infoRow(c, "Commit", func() {
+					ui.Text(c, w.Head[:min(10, len(w.Head))]).Font("monospace").FontSize(11.5).TextColor(accentInk)
+				})
 			}
 			if w.Locked {
 				infoRow(c, "Locked", func() {
@@ -587,7 +569,7 @@ func (a *app) detail(c *ui.Context, w *worktree) {
 			}
 			for _, commit := range w.Commits {
 				ui.Row(c).FillWidth().Gap(12).Height(22).Children(func() {
-					ui.Text(c, commit.Hash).Font("monospace").FontSize(11).TextColor(accent).Width(64).Shrink(0)
+					ui.Text(c, commit.Hash).Font("monospace").FontSize(11).TextColor(accentInk).Width(64).Shrink(0)
 					ui.Text(c, commit.Subject).FontSize(12).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(commit.Subject)
 				})
 			}

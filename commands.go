@@ -158,7 +158,7 @@ func (a *app) paletteDialog(c *ui.Context) {
 					c.Key(cmd.id)
 					row := ui.Box(c).FillWidth().Radius(6)
 					if i == a.choice {
-						row.Background(accent.Alpha(0.16))
+						row.Background(chosen)
 						if a.choiceMoved {
 							row.ScrollIntoView()
 							a.choiceMoved = false

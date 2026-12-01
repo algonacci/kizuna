@@ -139,12 +139,12 @@ func pressable(c *ui.Context, b ui.Element) ui.Element {
 
 // busyIcon is a spinner, or a still icon when the desktop asks for less
 // motion: ui.Spinner keeps turning then (MyGo v0.10.0).
-func busyIcon(c *ui.Context, still *ui.SVG, size float32) {
+func busyIcon(c *ui.Context, still *ui.SVG, size float32, color ui.Color) {
 	if c.Preferences().ReduceMotion {
-		ui.Icon(c, still).FontSize(size).Shrink(0)
+		ui.Icon(c, still).FontSize(size).TextColor(color).Shrink(0)
 		return
 	}
-	ui.Spinner(c).Size(size, size).Shrink(0)
+	ui.Spinner(c).Size(size, size).TextColor(color).Shrink(0)
 }
 
 var cardEnter = ui.ElementTransition{Duration: 180 * time.Millisecond, Enter: &ui.Motion{Y: 6}, Exit: &ui.Motion{Y: -4}}

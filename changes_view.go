@@ -58,8 +58,12 @@ func (a *app) changesSidebar(c *ui.Context) {
 				for _, ch := range w.Changes {
 					c.Key("file:" + ch.Path)
 					row := ui.Row(c).FillWidth().Height(rowHeight).Padding(0, 14).Gap(10).Transition(rowExit)
+					dim := faint
+					if a.file == ch.Path || row.Hovered() {
+						dim = muted
+					}
 					if a.file == ch.Path {
-						row.Background(accent.Alpha(0.14))
+						row.Background(chosen)
 					} else if row.Hovered() {
 						row.Background(softLine)
 					}
@@ -76,7 +80,7 @@ func (a *app) changesSidebar(c *ui.Context) {
 							ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
 								ui.Text(c, filepath.Base(ch.Path)).FontSize(12.5).SingleLine().Shrink(0).MaxWidth(200)
 								if dir := filepath.Dir(ch.Path); dir != "." {
-									ui.Text(c, dir).FontSize(11).TextColor(faint).SingleLine().Grow(1).Basis(0).MinWidth(0)
+									ui.Text(c, dir).FontSize(11).TextColor(dim).SingleLine().Grow(1).Basis(0).MinWidth(0)
 								}
 							})
 							statusMark(c, ch.Code)
@@ -98,24 +102,8 @@ func (a *app) changesSidebar(c *ui.Context) {
 			ui.TextInput(c, &a.summary).Bind(&a.summaryInput).Label("Commit summary").Placeholder("Summary (required)").FillWidth().Disabled(disabled).OnChange(a.messageTyped)
 			c.Key("commit-description")
 			ui.TextArea(c, &a.description).Label("Commit description").Placeholder("Description").FillWidth().Height(descriptionHeight).MinHeight(descriptionHeight).Disabled(disabled).OnChange(a.messageTyped)
-			committing := a.operation == "Committing selected files…"
 			c.Key("commit-button")
-			commit := ui.PrimaryButton(c, "").Label(a.commitLabel(w)).FillWidth().Gap(8).Disabled(disabled || strings.TrimSpace(a.summary) == "" || selected == 0).OnClick(a.commitSelected)
-			pressable(c, commit).Children(func() {
-				if committing {
-					busyIcon(c, icCheck, 13)
-					ui.Text(c, "Committing…").SingleLine()
-					return
-				}
-				ui.Text(c, a.commitLabel(w)).SingleLine().Shrink(1).MinWidth(0)
-				ui.Text(c, commitHint()).FontSize(11).Opacity(0.7).SingleLine().Shrink(0)
-			})
-			switch {
-			case len(w.Changes) > 0 && selected == 0:
-				commit.Tooltip("Check at least one file")
-			case strings.TrimSpace(a.summary) == "":
-				commit.Tooltip("Write a summary first")
-			}
+			a.commitButton(c, w, selected)
 		})
 	})
 }
@@ -136,7 +124,8 @@ func (a *app) diffView(c *ui.Context) {
 func renderDiff(c *ui.Context, key, file, diff string, loading bool) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(36).Shrink(0).Padding(0, 16).Gap(10).Background(panel).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Children(func() {
-			ui.Text(c, file).FontSize(12).FontWeight(600).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(file)
+			c.Key("title:" + key)
+			ui.Text(c, file).Transition(fadeIn).FontSize(12).FontWeight(600).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(file)
 			added, removed := 0, 0
 			for _, s := range strings.Split(diff, "\n") {
 				if strings.HasPrefix(s, "+") && !strings.HasPrefix(s, "+++") {
@@ -209,7 +198,7 @@ func renderDiff(c *ui.Context, key, file, diff string, loading bool) {
 						color = red
 						bg = delBg
 					case strings.HasPrefix(s, "@@"):
-						color = accent
+						color = accentInk
 						bg = hunkBg
 					case strings.HasPrefix(s, "diff ") || strings.HasPrefix(s, "index "):
 						color = muted
@@ -282,7 +271,7 @@ func (a *app) cloneView(c *ui.Context) {
 	dialogTitle(c, "Clone repository", "Uses your existing Git credentials and SSH agent.")
 	ui.Column(c).FillWidth().Gap(6).Children(func() {
 		ui.Text(c, "Repository URL").FontSize(11.5).TextColor(muted)
-		ui.TextInput(c, &a.cloneURL).Label("Input: REPOSITORY URL").Placeholder("https://github.com/owner/repo.git").FillWidth().AutoFocus().Disabled(a.busy).OnChange(a.updateClonePath)
+		ui.TextInput(c, &a.cloneURL).Label("Input: REPOSITORY URL").Placeholder("https://github.com/owner/repo.git").FillWidth().AutoFocus().Disabled(a.busy).OnChange(func() { a.cloneErr = ""; a.updateClonePath() })
 	})
 	ui.Column(c).FillWidth().Gap(6).Children(func() {
 		ui.Text(c, "Local path").FontSize(11.5).TextColor(muted)
@@ -292,6 +281,7 @@ func (a *app) cloneView(c *ui.Context) {
 		})
 		ui.Text(c, "Parent folder: "+a.cloneParent).FontSize(11).TextColor(faint).SingleLine().FillWidth().Tooltip(a.cloneParent)
 	})
+	a.cloneStatus(c)
 	dialogButtons(c, func() {
 		ui.Button(c, "Cancel").Disabled(a.busy).OnClick(func() { a.cloning = false })
 		ui.PrimaryButton(c, "Clone and open").Disabled(a.busy || a.cloneURL == "" || a.clonePath == "").OnClick(a.cloneRepository)
@@ -324,30 +314,39 @@ func (a *app) commitCardView(c *ui.Context) {
 		if action == "" {
 			return
 		}
-		if action == "pull" {
+		switch w := a.current(); {
+		case action == "pull":
 			ui.Text(c, detail).FontSize(11).TextColor(muted).SingleLine().FillWidth()
+		case w.Upstream != "" && w.Ahead > 0:
+			ui.Text(c, plural(w.Ahead, "commit")+" ready to push").FontSize(11).TextColor(muted).SingleLine().FillWidth()
 		}
+		running := a.runningRemote() == action
 		label := title
-		if running := a.runningRemote(); running == action {
-			label = remoteDoing[running]
+		if running {
+			label = remoteDoing[action]
 		}
+		look, _ := toneOf(action)
 		c.Key("card-action")
 		b := ui.ButtonBase(c).FillWidth().Height(30).Radius(6).Gap(8).Center().Label(title).Tooltip(detail).
-			Disabled(!enabled).TextColor(text).Background(raised).Transition(hoverFade)
-		if !enabled {
+			Disabled(!enabled).TextColor(look.ink).Background(look.bg).DimDisabled(false).Transition(hoverFade)
+		switch {
+		case !enabled && !running && a.operation != "":
 			b.Opacity(0.6)
-		} else if b.Hovered() {
-			b.Background(line)
+		case !enabled:
+		case b.Pressed():
+			b.Background(look.press)
+		case b.Hovered():
+			b.Background(look.hover)
 		}
 		pressable(c, b).OnClick(func() { a.remoteAction(action) }).Children(func() {
-			if a.runningRemote() == action {
-				busyIcon(c, ic, 14)
+			if running {
+				busyIcon(c, ic, 14, look.ink)
 			} else {
-				ui.Icon(c, ic).FontSize(14).TextColor(accent).Shrink(0)
+				ui.Icon(c, ic).FontSize(14).Shrink(0)
 			}
 			ui.Text(c, label).FontSize(12.5).FontWeight(600).SingleLine()
 			if action == "push" {
-				ui.Text(c, primaryKey()+"P").FontSize(11).TextColor(faint).SingleLine().Shrink(0)
+				ui.Text(c, primaryKey()+"P").FontSize(11).SingleLine().Shrink(0)
 			}
 		})
 	})

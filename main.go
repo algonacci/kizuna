@@ -117,7 +117,12 @@ func main() {
 			a.openRepository(a.recent[0])
 		}
 	})
-	if err := mygo.App.Run(); err != nil {
+	err := mygo.App.Run()
+	// Let a cancelled Git remove its lock files: it has at most a few
+	// seconds to (stopGently).
+	a.cancel()
+	a.network.Lock()
+	if err != nil {
 		log.Fatal(err)
 	}
 }

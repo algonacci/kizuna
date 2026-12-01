@@ -15,8 +15,19 @@ var (
 	text, muted, faint, accent, accentHover, accentPress ui.Color
 	accentText, green, amber, red, addBg, delBg, hunkBg  ui.Color
 	backdrop, shadow                                     ui.Color
-	isDark                                               bool
+	// accentInk is accent as text, which small text needs darker in light
+	// mode; pressed is a held neutral button, chosen the selected row.
+	accentInk, pressed, chosen ui.Color
+	pushTone, pullTone         tone
+	isDark                     bool
 )
+
+// tone is the colour of one kind of action (specification/visual-feedback):
+// solid with its hover and press, and a tint for when another button
+// shows the same action solid.
+type tone struct {
+	bg, hover, press, ink, tint, tintHover, tintInk ui.Color
+}
 
 type palette struct {
 	dark                                                 bool
@@ -24,21 +35,29 @@ type palette struct {
 	text, muted, faint, accent, accentHover, accentPress string
 	accentText, green, amber, red, addBg, delBg, hunkBg  string
 	backdrop, shadow                                     ui.Color
+	accentInk, pressed                                   string
+	push, pull                                           [7]string // as tone's fields
 }
 
 var darkPalette = palette{
 	dark: true,
 	base: "#0e1118", panel: "#131720", surface: "#161b26", canvas: "#11151e", raised: "#202738", line: "#252c3b", softLine: "#1d2431",
-	text: "#e6eaf2", muted: "#9aa3b7", faint: "#6c778c", accent: "#8da9ff", accentHover: "#a5bcff", accentPress: "#7895e9",
+	text: "#e6eaf2", muted: "#9aa3b7", faint: "#8590a6", accent: "#8da9ff", accentHover: "#a5bcff", accentPress: "#7895e9",
 	accentText: "#101c3c", green: "#94d4ac", amber: "#e9bd7c", red: "#ed9295", addBg: "#152a24", delBg: "#301e25", hunkBg: "#1a2133",
 	backdrop: ui.RGBA(4, 6, 10, 0.68), shadow: ui.RGBA(0, 0, 0, 0.5),
+	accentInk: "#8da9ff", pressed: "#252c3b",
+	push: [7]string{"#94d4ac", "#a8dfbc", "#82c49b", "#0b2417", "#1b3029", "#223b32", "#94d4ac"},
+	pull: [7]string{"#e9bd7c", "#f0cb95", "#dbab66", "#2b1c05", "#322a20", "#3d3326", "#e9bd7c"},
 }
 
 var lightPalette = palette{
 	base: "#f3f4f7", panel: "#eceef2", surface: "#ffffff", canvas: "#ffffff", raised: "#e1e5ec", line: "#d3d8e0", softLine: "#e0e3e9",
-	text: "#1b1f2a", muted: "#566074", faint: "#747d90", accent: "#3b63e0", accentHover: "#5076e6", accentPress: "#2c52c9",
-	accentText: "#ffffff", green: "#1d8a57", amber: "#a86400", red: "#cc2f45", addBg: "#e5f5ec", delBg: "#fbe9ec", hunkBg: "#eaeefb",
+	text: "#1b1f2a", muted: "#566074", faint: "#5f687a", accent: "#3b63e0", accentHover: "#3158d4", accentPress: "#284bb8",
+	accentText: "#ffffff", green: "#146c43", amber: "#8a5200", red: "#b8263b", addBg: "#e5f5ec", delBg: "#fbe9ec", hunkBg: "#eaeefb",
 	backdrop: ui.RGBA(22, 26, 36, 0.36), shadow: ui.RGBA(20, 24, 34, 0.18),
+	accentInk: "#2c4fbf", pressed: "#d9dee6",
+	push: [7]string{"#146c43", "#125f3b", "#0f5233", "#ffffff", "#d9ebe1", "#cde4d8", "#146c43"},
+	pull: [7]string{"#8a5200", "#7a4900", "#6b4000", "#ffffff", "#f3e6d2", "#ebdabf", "#8a5200"},
 }
 
 func usePalette(p palette) {
@@ -48,6 +67,13 @@ func usePalette(p palette) {
 	text, muted, faint, accent, accentHover, accentPress = h(p.text), h(p.muted), h(p.faint), h(p.accent), h(p.accentHover), h(p.accentPress)
 	accentText, green, amber, red, addBg, delBg, hunkBg = h(p.accentText), h(p.green), h(p.amber), h(p.red), h(p.addBg), h(p.delBg), h(p.hunkBg)
 	backdrop, shadow = p.backdrop, p.shadow
+	accentInk, pressed, chosen = h(p.accentInk), h(p.pressed), accent.Alpha(0.12)
+	pushTone, pullTone = newTone(p.push), newTone(p.pull)
+}
+
+func newTone(s [7]string) tone {
+	h := ui.Hex
+	return tone{h(s[0]), h(s[1]), h(s[2]), h(s[3]), h(s[4]), h(s[5]), h(s[6])}
 }
 
 func init() { usePalette(darkPalette) }
@@ -78,7 +104,7 @@ func appTheme() *ui.Theme {
 	}
 	t.Background, t.Surface, t.Border = base, surface, line
 	t.Text, t.TextMuted, t.Accent = text, muted, accent
-	t.SurfaceHover, t.SurfacePressed = raised, line
+	t.SurfaceHover, t.SurfacePressed = raised, pressed
 	t.AccentHover, t.AccentPressed, t.AccentText = accentHover, accentPress, accentText
 	t.Danger, t.Warning, t.Success = red, amber, green
 	t.Selection, t.Focus = accent.Alpha(0.25), accent.Alpha(0.7)
@@ -124,11 +150,6 @@ var hoverFade = ui.ElementTransition{Colors: true, Duration: 120 * time.Millisec
 // barButton is a GitHub Desktop style toolbar section: an icon, a small
 // caption over a bold value, and a chevron when it opens a dropdown.
 func barButton(c *ui.Context, ic *ui.SVG, captionText, title, label string, width float32, open, enabled, dropdown bool) ui.Element {
-	return barButtonWith(c, func() { ui.Icon(c, ic).FontSize(16).TextColor(muted).Shrink(0) }, captionText, title, label, width, open, enabled, dropdown)
-}
-
-// barButtonWith is barButton with its own icon: a spinner or a check.
-func barButtonWith(c *ui.Context, icon func(), captionText, title, label string, width float32, open, enabled, dropdown bool) ui.Element {
 	b := ui.ButtonBase(c).Width(width).Shrink(0).FillHeight().Padding(0, 14).Gap(10).Justify(ui.Start).
 		Label(label).Tooltip(title).Disabled(!enabled).TextColor(text).Transition(hoverFade).BorderWidth(0, 1, 0, 0).BorderColor(softLine)
 	if !enabled {
@@ -140,7 +161,7 @@ func barButtonWith(c *ui.Context, icon func(), captionText, title, label string,
 	}
 	pressable(c, b)
 	b.Children(func() {
-		icon()
+		ui.Icon(c, ic).FontSize(16).TextColor(muted).Shrink(0)
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, captionText).FontSize(10.5).TextColor(muted).SingleLine().FillWidth()
 			ui.Text(c, title).FontSize(13).FontWeight(600).SingleLine().FillWidth()
@@ -154,22 +175,24 @@ func barButtonWith(c *ui.Context, icon func(), captionText, title, label string,
 
 // popoverPanel styles a dropdown panel the same way everywhere.
 func popoverPanel(p ui.Element, width float32) {
-	p.Width(width).Padding(6).Gap(2).Background(surface).Border(1, line).Radius(10).Shadow(0, 10, 28, 0, shadow)
+	p.Width(width).Padding(6).Gap(2).Background(surface).Border(1, line).Radius(10).Shadow(0, 10, 28, 0, shadow).Transition(popoverEnter)
 }
 
 // menuRow is one clickable row of a dropdown: an icon (or a check for the
 // current choice), a title and an optional muted detail line.
 func menuRow(c *ui.Context, ic *ui.SVG, title, detail, shortcut, label string, current, enabled bool, fn func()) {
 	b := ui.ButtonBase(c).FillWidth().MinHeight(34).Padding(6, 10).Gap(10).Radius(6).Justify(ui.Start).Label(label).Tooltip(detail).Disabled(!enabled).TextColor(text).Transition(hoverFade)
+	dim := faint
 	if !enabled {
 		b.Opacity(0.45)
 	} else if b.Hovered() {
 		b.Background(raised)
+		dim = muted
 	}
 	b.OnClick(fn).Children(func() {
 		color := muted
 		if current {
-			ic, color = icCheck, accent
+			ic, color = icCheck, accentInk
 		}
 		ui.Box(c).Width(16).Shrink(0).Center().Children(func() {
 			if ic != nil {
@@ -182,11 +205,11 @@ func menuRow(c *ui.Context, ic *ui.SVG, title, detail, shortcut, label string, c
 				t.FontWeight(600)
 			}
 			if detail != "" {
-				ui.Text(c, detail).FontSize(10.5).TextColor(faint).SingleLine().FillWidth()
+				ui.Text(c, detail).FontSize(10.5).TextColor(dim).SingleLine().FillWidth()
 			}
 		})
 		if shortcut != "" {
-			ui.Text(c, shortcut).FontSize(11).TextColor(faint).Shrink(0)
+			ui.Text(c, shortcut).FontSize(11).TextColor(dim).Shrink(0)
 		}
 	})
 }
@@ -238,7 +261,7 @@ func statusMark(c *ui.Context, code string) {
 	case strings.Contains(t, "D"):
 		symbol, color, name = "−", red, "Deleted"
 	case strings.Contains(t, "R"):
-		symbol, color, name = "→", accent, "Renamed"
+		symbol, color, name = "→", accentInk, "Renamed"
 	case strings.Contains(t, "A"):
 		symbol, color, name = "+", green, "Added"
 	}

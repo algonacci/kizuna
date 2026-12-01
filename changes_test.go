@@ -134,7 +134,7 @@ func TestCloneFetchPullPushLocalRemote(t *testing.T) {
 	first := filepath.Join(t.TempDir(), "first clone")
 	second := filepath.Join(t.TempDir(), "second clone")
 	for _, dest := range []string{first, second} {
-		if err := cloneRepository(ctx, remote, dest); err != nil {
+		if err := cloneRepository(ctx, remote, dest, func(string, int) {}); err != nil {
 			t.Fatal(err)
 		}
 		testGit(t, dest, "config", "user.name", "Test")
@@ -203,7 +203,7 @@ func TestCloneFetchPullPushLocalRemote(t *testing.T) {
 	if before != testGit(t, second, "rev-parse", "HEAD") {
 		t.Fatal("failed pull changed HEAD")
 	}
-	if err := cloneRepository(ctx, remote, first); err == nil {
+	if err := cloneRepository(ctx, remote, first, func(string, int) {}); err == nil {
 		t.Fatal("clone overwrote existing directory")
 	}
 }

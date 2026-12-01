@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -82,11 +84,27 @@ type app struct {
 	// short success marks of the toolbar's remote action and Copy path.
 	card                   *commitCard
 	remoteFlash, copyFlash flash
+	// repoGen counts a.repo's replacements, so that what a fetch read
+	// before one is not shown after it.
+	repoGen uint64
+	// network is held by each fetch, pull and push while Git runs: two
+	// never run at once.
+	network    sync.Mutex
+	syncRemote func(ctx context.Context, dir, action, remote string) error
+	// fetching is the automatic fetch in flight; fetchFailed the last one
+	// that failed, for the repository and remote of its key.
+	fetching                  *autoFetch
+	fetchFailed, fetchFailKey string
+	// cloneStage is what the clone in flight does, clonePercent how far
+	// that is (-1: unknown); cloneRun tells its reports from an older one's.
+	cloneStage, cloneErr string
+	clonePercent         int
+	cloneRun             uint64
 }
 
 func newApp(h host) *app {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &app{host: h, ctx: ctx, cancel: cancel, checked: make(map[string]bool), repoIdentities: make(map[string]string), message: "Open a repository to get started", theme: themeSystem}
+	return &app{host: h, ctx: ctx, cancel: cancel, checked: make(map[string]bool), repoIdentities: make(map[string]string), message: "Open a repository to get started", theme: themeSystem, syncRemote: syncRemote}
 }
 func (a *app) current() *worktree {
 	if a.repo != nil {
@@ -122,7 +140,23 @@ func (a *app) pickRepository() {
 	}()
 }
 
-func (a *app) openRepository(path string) {
+// What a load is for decides whether it fetches afterwards.
+const (
+	loadRefresh = iota
+	loadOpened
+	loadCloned
+)
+
+// openRepository shows a repository, and fetches it once when its last
+// fetch is old.
+func (a *app) openRepository(path string) { a.load(path, loadOpened) }
+
+func (a *app) setRepo(r *repository) {
+	a.repo = r
+	a.repoGen++
+}
+
+func (a *app) load(path string, reason int) {
 	if a.busy {
 		return
 	}
@@ -142,12 +176,15 @@ func (a *app) openRepository(path string) {
 		a.host.Update(func() {
 			a.busy = false
 			a.setApps(terminal, editor)
+			if reason == loadCloned {
+				a.endClone()
+			}
 			if err != nil {
 				a.report(err)
 				return
 			}
 			same := a.repo != nil && a.repo.Path == r.Path
-			a.repo = r
+			a.setRepo(r)
 			a.repoIdentities[r.Path] = r.identity("origin")
 			a.recent = recent
 			if !same || a.current() == nil {
@@ -156,11 +193,14 @@ func (a *app) openRepository(path string) {
 			a.creating = false
 			a.removing = false
 			a.cloning = false
-			a.message = fmt.Sprintf("%d worktrees · up to date", len(r.Trees))
+			a.message = plural(len(r.Trees), "worktree") + " · up to date"
 			a.errorMessage = false
 			a.report(saveErr)
 			a.syncChanges(!same)
 			a.loadRecentIdentities()
+			if reason == loadCloned || reason == loadOpened && fetchDue(r.Fetched, time.Now()) {
+				a.startAutoFetch()
+			}
 		})
 	}()
 }
@@ -206,7 +246,7 @@ func (a *app) loadRecentIdentities() {
 }
 func (a *app) refresh() {
 	if a.repo != nil && !a.creating && !a.removing && !a.cloning {
-		a.openRepository(a.repo.Path)
+		a.load(a.repo.Path, loadRefresh)
 	}
 }
 func (a *app) selectTree(path string) {
@@ -311,7 +351,7 @@ func (a *app) runMutation(label, selected string, fn func() error) {
 				a.report(fmt.Errorf("Action completed, but refresh failed: %w", reloadErr))
 				return
 			}
-			a.repo = r
+			a.setRepo(r)
 			a.selected = selected
 			if a.current() == nil {
 				a.selected = r.Trees[0].Path
@@ -329,7 +369,10 @@ func (a *app) syncChanges(reset bool) {
 		a.summary, a.description = "", ""
 		a.remote = ""
 	}
-	defer a.syncCard() // once the remote is chosen below
+	defer func() { // once the remote is chosen below
+		a.syncCard()
+		a.dropForeignFetch()
+	}()
 	w := a.current()
 	if w == nil {
 		a.selectFile("")
@@ -457,7 +500,7 @@ func (a *app) runGitAction(label string, clearCommit bool, fn func() error, done
 				a.summary, a.description = "", ""
 			}
 			if reloadErr == nil {
-				a.repo = r
+				a.setRepo(r)
 				a.syncChanges(false)
 			}
 			a.message = "Done · repository refreshed"
@@ -498,10 +541,16 @@ func (a *app) remoteAction(action string) {
 	if a.busy || w == nil || action == "" || a.remote == "" {
 		return
 	}
-	dir, remote, key := w.Path, a.remote, a.currentKey()
+	dir, remote, key, done := w.Path, a.remote, a.currentKey(), remoteResult(*w, a.remote, action)
 	a.remoteFlash = flash{}
-	a.runGitAction("Git "+action+" · "+remote+"…", false, func() error { return syncRemote(a.ctx, dir, action, remote) }, func() {
-		a.remoteFlash = flash{key: key, text: remoteDone[action]}
+	a.cancelAutoFetch()
+	a.fetchFailed = ""
+	a.runGitAction("Git "+action+" · "+remote+"…", false, func() error {
+		a.network.Lock() // an automatic fetch may still be ending
+		defer a.network.Unlock()
+		return a.syncRemote(a.ctx, dir, action, remote)
+	}, func() {
+		a.remoteFlash = flash{key: key, text: done}
 	})
 }
 
@@ -510,7 +559,7 @@ func (a *app) startClone() {
 		return
 	}
 	a.repoMenu, a.treeMenu = false, false
-	a.cloning = true
+	a.cloning, a.cloneErr = true, ""
 	a.creating = false
 	a.removing = false
 	if a.cloneParent == "" {
@@ -565,21 +614,39 @@ func (a *app) cloneRepository() {
 	a.errorMessage = false
 	a.message = "Cloning repository…"
 	a.operation = a.message
+	a.cloneRun++
+	run := a.cloneRun
+	a.cloneStage, a.clonePercent, a.cloneErr = "Connecting…", -1, ""
 	go func() {
-		err := cloneRepository(a.ctx, url, destination)
+		err := cloneRepository(a.ctx, url, destination, func(stage string, percent int) {
+			a.host.Update(func() { a.cloneProgress(run, stage, percent) })
+		})
 		a.host.Update(func() {
 			a.busy = false
 			a.operation = ""
+			a.cloneRun++ // reports still queued are late
 			if err != nil {
+				a.cloneStage, a.cloneErr = "", err.Error()
 				a.report(err)
 				return
 			}
-			a.cloneURL, a.clonePath = "", ""
-			a.cloneAutoPath = ""
-			a.cloning = false
-			a.openRepository(destination)
+			a.cloneStage, a.clonePercent = "Opening…", 100
+			a.load(destination, loadCloned)
 		})
 	}()
+}
+
+func (a *app) cloneProgress(run uint64, stage string, percent int) {
+	if run != a.cloneRun || stage == a.cloneStage && percent <= a.clonePercent {
+		return
+	}
+	a.cloneStage, a.clonePercent = stage, percent
+}
+
+// endClone closes the dialog once the clone is open, or cannot be.
+func (a *app) endClone() {
+	a.cloneURL, a.clonePath, a.cloneAutoPath, a.cloneStage = "", "", "", ""
+	a.cloning = false
 }
 
 const (

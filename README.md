@@ -11,12 +11,15 @@ repositories, Add, Clone, Refresh, and the remote to use when there are several)
 **Current worktree ▾** (switch worktree, New worktree, Manage worktrees, Open
 folder, Open terminal, Open in editor), and one remote button showing what matters now: *Pull*
 when behind, *Push* when ahead, *Publish branch* without an upstream, otherwise
-*Fetch*. The sidebar has **Changes** and **Worktrees** tabs; the commit summary,
+*Fetch*. Its colour says the same: green to push or publish, amber to pull,
+neutral otherwise; blue is the commit. The Commit button names what it makes
+("Commit 3 files to main") or what is missing, and a click on it then goes there.
+The sidebar has **Changes** and **Worktrees** tabs; the commit summary,
 description and **Commit to ‹branch›** button stay pinned under the file list.
 The right pane shows the selected file's diff, or "No local changes" with next
 steps. **Add** and **Clone** stay in the top bar while a repository is open.
 After a commit, a card above the form offers the same Push, Publish or Pull as
-the top bar; nothing is pushed until it is clicked. Clone, New worktree, Remove, Quit and Keyboard shortcuts share one modal
+the top bar, which steps back to a tint meanwhile; nothing is pushed until it is clicked. Clone, New worktree, Remove, Quit and Keyboard shortcuts share one modal
 dialog style with a dimmed backdrop. A title bar button cycles the appearance
 System → Light → Dark (default System).
 
@@ -75,6 +78,13 @@ Commit stages selected files and uses `git commit --only`; unchecked staged file
 remain staged. If a hook rejects a commit, the error is shown, the draft is retained,
 and selected files may remain staged. Finish active merges/rebases/cherry-picks in
 your terminal before committing here.
+
+After a clone, and when a repository is opened whose last fetch is over five
+minutes old, Kizuna fetches once in the background. It locks nothing, only
+updates the ahead/behind counts, and stops for your own Fetch, Pull or Push. A
+failure shows on the fetch button ("click to retry"); it is never retried by
+itself. The Clone dialog shows Git's own progress, and the reason of a failure.
+Credentials in URLs are left out of errors and menus.
 
 Fetch updates remote refs. Pull uses `--ff-only --no-autostash`; diverging histories
 surface a Git error. Push publishes the current branch with upstream tracking and

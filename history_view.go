@@ -201,7 +201,7 @@ func (a *app) historySidebar(c *ui.Context) {
 					b := ui.ButtonBase(c).FillWidth().Height(48).Shrink(0).Padding(0, 14).Gap(8).Justify(ui.Start).
 						Label("Commit "+cm.Short+": "+cm.Subject).Tooltip(cm.Subject).TextColor(text).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Transition(hoverFade)
 					if cm.Hash == h.selected {
-						b.Background(accent.Alpha(0.14))
+						b.Background(chosen)
 					} else if b.Hovered() {
 						b.Background(raised)
 					}
@@ -217,7 +217,7 @@ func (a *app) historySidebar(c *ui.Context) {
 							ui.Text(c, cm.Author+" · "+relativeTime(cm.Time, now)).FontSize(10.5).TextColor(muted).SingleLine().FillWidth()
 						})
 						if cm.Unpushed {
-							ui.Icon(c, icPush).FontSize(13).TextColor(accent).Shrink(0).Label("Not pushed").Tooltip("Not pushed to " + w.Upstream)
+							ui.Icon(c, icPush).FontSize(13).TextColor(accentInk).Shrink(0).Label("Not pushed").Tooltip("Not pushed to " + w.Upstream)
 						}
 					})
 				}
@@ -252,7 +252,7 @@ func (a *app) historyView(c *ui.Context) {
 			ui.Text(c, cm.Subject).FontSize(14).FontWeight(700).Wrap().FillWidth()
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				ui.Text(c, cm.Author+" · "+cm.Time.Format("Jan 2, 2006 15:04")).FontSize(11.5).TextColor(muted).SingleLine().Shrink(1).MinWidth(0)
-				ui.Text(c, cm.Short).Font("monospace").FontSize(11.5).TextColor(accent).Shrink(0)
+				ui.Text(c, cm.Short).Font("monospace").FontSize(11.5).TextColor(accentInk).Shrink(0)
 				a.copyButton(c, "Copy SHA", cm.Hash)
 			})
 			if h.detail != nil {
@@ -290,7 +290,7 @@ func (a *app) historyView(c *ui.Context) {
 							}
 							b := ui.ButtonBase(c).FillWidth().Height(28).Shrink(0).Padding(0, 12).Gap(8).Justify(ui.Start).Label("File: " + ch.Path).Tooltip(title).TextColor(text).Transition(hoverFade)
 							if ch.Path == h.file {
-								b.Background(accent.Alpha(0.14))
+								b.Background(chosen)
 							} else if b.Hovered() {
 								b.Background(raised)
 							}

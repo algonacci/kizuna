@@ -14,15 +14,15 @@ import (
 
 const previewLimit = 512 * 1024
 
-func cloneRepository(ctx context.Context, url, destination string) error {
+func cloneRepository(ctx context.Context, url, destination string, progress func(stage string, percent int)) error {
 	if url == "" || strings.HasPrefix(url, "-") {
 		return fmt.Errorf("Enter a repository URL or local source path")
 	}
 	if !filepath.IsAbs(destination) {
 		return fmt.Errorf("Choose an absolute destination directory")
 	}
-	_, err := gitInput(ctx, os.TempDir(), "", false, "clone", "--", url, destination)
-	return err
+	_, err := gitStderr(ctx, os.TempDir(), "", false, &progressReader{report: progress}, "clone", "--progress", "--", url, destination)
+	return redactError(err)
 }
 
 // Retain a bounded preview even when Git produces a very large patch.
@@ -44,6 +44,12 @@ func (b *cappedOutput) Write(p []byte) (int, error) {
 	return n, err
 }
 func gitInput(ctx context.Context, dir, input string, diff bool, args ...string) (string, error) {
+	return gitStderr(ctx, dir, input, diff, nil, args...)
+}
+
+// gitStderr is gitInput for a command whose progress, which goes to
+// stderr, progress reads: it is then left out of the error.
+func gitStderr(ctx context.Context, dir, input string, diff bool, progress *progressReader, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	cmd := hideConsole(exec.CommandContext(ctx, "git", append([]string{"--no-pager", "--literal-pathspecs", "-C", dir}, args...)...))
@@ -52,7 +58,15 @@ func gitInput(ctx context.Context, dir, input string, diff bool, args ...string)
 	var out, stderr cappedOutput
 	cmd.Stdout = &out
 	cmd.Stderr = &stderr
+	if progress != nil {
+		progress.rest = &stderr
+		cmd.Stderr = progress
+	}
+	stopGently(cmd)
 	err := cmd.Run()
+	if progress != nil {
+		progress.flush()
+	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
@@ -234,5 +248,5 @@ func syncRemote(ctx context.Context, dir, action, remote string) error {
 		}
 	}
 	_, err = gitInput(ctx, dir, "", false, args...)
-	return err
+	return redactError(err)
 }

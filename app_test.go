@@ -361,6 +361,12 @@ func snapshots(t *testing.T, out, mode string) {
 	a.cloneURL = "https://github.com/Omniflow-id/example.git"
 	a.clonePath = "/Users/eric/Documents/GitHub/example"
 	both("clone")
+	a.busy, a.operation, a.cloneStage, a.clonePercent = true, "Cloning repository…", "Receiving objects", 42
+	both("clone-progress")
+	a.busy, a.operation, a.cloneStage = false, "", ""
+	a.cloneErr = "git clone: exit status 128\nfatal: repository 'https://github.com/Omniflow-id/example.git/' not found"
+	both("clone-error")
+	a.cloneErr = ""
 	a.cloning = false
 	a.repo = &repository{Path: "/Users/eric/Projects/kizuna/.git", Branches: []string{"main", "feature/worktree-client"}, Trees: []worktree{
 		{Path: "/Users/eric/Projects/kizuna", Branch: "main", Head: "309631ba129d", Main: true, Upstream: "origin/main", Commits: []commit{{"309631b", "Initial commit"}}},
@@ -379,6 +385,18 @@ func snapshots(t *testing.T, out, mode string) {
 	a.diff = "diff --git a/app.go b/app.go\nindex 309631b..e7a4d01 100644\n--- a/app.go\n+++ b/app.go\n@@ -16,6 +16,10 @@ type app struct {\n     host       host\n     repo       *repository\n-    selected   string\n+    selected   string\n+    file       string\n+    diff       string\n+    checked    map[string]bool\n }\n\n@@ -109,4 +113,5 @@ func (a *app) selectTree(path string) {\n     a.selected = path\n+    a.syncChanges(true)\n }"
 	a.message = "3 worktrees · up to date"
 	both("workspace")
+	a.card = &commitCard{repo: a.repo.Path, tree: a.selected, title: "Add auto fetch after clone"}
+	a.summary = ""
+	both("card")
+	a.busy, a.operation = true, "Git push · origin…"
+	save("pushing")
+	a.busy, a.operation, a.card = false, "", nil
+	a.remoteFlash = flash{key: a.currentKey(), text: "Pushed 2 commits"}
+	tt.Frame()
+	tt.Advance(400 * time.Millisecond)
+	save("pushed")
+	a.remoteFlash = flash{}
+	a.summary = "Add changes-first workspace"
 	a.openCommands()
 	both("palette")
 	a.palette = false
@@ -409,6 +427,9 @@ func snapshots(t *testing.T, out, mode string) {
 	a.repo.Trees[0].Behind = 3
 	both("no-changes")
 	a.repo.Trees[0].Behind = 0
+	a.fetchFailed, a.fetchFailKey = "offline", treeKey(a.repo.Path, a.remote)
+	both("fetch-failed")
+	a.fetchFailed = ""
 	a.selected = a.repo.Trees[1].Path
 	a.managing = true
 	both("worktrees")
