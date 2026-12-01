@@ -83,17 +83,49 @@ func (a *app) statusBar(c *ui.Context) {
 		ui.Text(c, a.message).FontSize(11).TextColor(color).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(a.message)
 		if w := a.current(); w != nil {
 			ui.Text(c, w.Path).FontSize(11).TextColor(faint).SingleLine().MaxWidth(360).Shrink(1).MinWidth(0).Tooltip(w.Path)
-			copyPathButton(c, "Copy path", a.copyPath)
+			a.copyPathText(c, "status", 20)
 		}
 	})
 }
 
-func copyPathButton(c *ui.Context, label string, fn func()) {
-	b := ui.ButtonBase(c).Size(20, 20).Radius(5).Center().Shrink(0).Label(label).Tooltip(label).TextColor(muted).Transition(hoverFade)
-	if b.Hovered() {
+// copyPathText is the Copy path button with its word (K2). It turns into
+// a check and "Copied" for this worktree's path, at the same width; id
+// tells the buttons apart, so only the one clicked does.
+func (a *app) copyPathText(c *ui.Context, id string, height float32) {
+	w := a.current()
+	if w == nil {
+		return
+	}
+	copied := showing(c, &a.copyFlash, a.copyKey(id, w.Path))
+	b := ui.ButtonBase(c).Width(86).Height(height).Shrink(0).Radius(5).Gap(5).Center().
+		Label("Copy path").Tooltip("Copy this worktree's path").TextColor(muted).Transition(hoverFade)
+	if copied {
+		b.TextColor(green)
+	} else if b.Hovered() {
 		b.Background(raised).TextColor(text)
 	}
-	b.OnClick(fn).Children(func() { ui.Icon(c, icClone).FontSize(12) })
+	pressable(c, b).OnClick(func() { a.copyMarked(id, w.Path) }).Children(func() {
+		ic, word := icClone, "Copy path"
+		if copied {
+			ic, word = icCheck, "Copied"
+		}
+		ui.Icon(c, ic).FontSize(12).Shrink(0)
+		ui.Text(c, word).FontSize(11).FontWeight(500).SingleLine()
+	})
+}
+
+// copyButton is an icon that copies s and turns into a check.
+func (a *app) copyButton(c *ui.Context, label, s string) {
+	copied := showing(c, &a.copyFlash, a.copyKey(label, s))
+	b := ui.ButtonBase(c).Size(20, 20).Radius(5).Center().Shrink(0).Label(label).Tooltip(label).TextColor(muted).Transition(hoverFade)
+	ic := icClone
+	if copied {
+		ic = icCheck
+		b.TextColor(green)
+	} else if b.Hovered() {
+		b.Background(raised).TextColor(text)
+	}
+	pressable(c, b).OnClick(func() { a.copyMarked(label, s) }).Children(func() { ui.Icon(c, ic).FontSize(12) })
 }
 
 func (a *app) toolbar(c *ui.Context) {
@@ -119,6 +151,13 @@ func (a *app) toolbar(c *ui.Context) {
 			a.remoteButton(c, section)
 		}
 		ui.Box(c).Grow(1)
+		if a.repo != nil {
+			// Add and Clone stay in sight once a repository is open (K1);
+			// the welcome page has its own big buttons.
+			k := primaryKey()
+			a.toolButton(c, icPlus, "Add", "Add repository", "Add repository ("+k+"O)", "add")
+			a.toolButton(c, icPull, "Clone", "Clone repository", "Clone repository", "clone")
+		}
 		a.themeButton(c)
 	})
 }
@@ -129,6 +168,23 @@ func (a *app) paneWidth(c *ui.Context) float32 {
 	inset := c.TitleBar()
 	width, _ := c.Size()
 	return min(320, (float32(width)-72-inset.Right)/3)
+}
+
+// toolButton is a stacked icon-and-word button of the toolbar, as the
+// appearance button; it runs a catalog command, guards included.
+func (a *app) toolButton(c *ui.Context, ic *ui.SVG, word, label, tooltip, id string) {
+	enabled := !a.busy && !a.modal()
+	b := ui.ButtonBase(c).Width(58).Shrink(0).Column().Center().Gap(4).Radius(8).Margin(6, 0).
+		Label(label).Tooltip(tooltip).Disabled(!enabled).TextColor(muted).Transition(hoverFade)
+	if !enabled {
+		b.Opacity(0.45)
+	} else if b.Hovered() {
+		b.Background(raised).TextColor(text)
+	}
+	pressable(c, b).OnClick(func() { a.execute(id) }).Children(func() {
+		ui.Icon(c, ic).FontSize(16)
+		ui.Text(c, word).FontSize(10.5).FontWeight(500)
+	})
 }
 
 // themeButton cycles the appearance, as Nimbo's title bar button does.
@@ -145,7 +201,7 @@ func (a *app) themeButton(c *ui.Context) {
 	if b.Hovered() {
 		b.Background(raised).TextColor(text)
 	}
-	b.OnClick(a.cycleTheme).Children(func() {
+	pressable(c, b).OnClick(a.cycleTheme).Children(func() {
 		ui.Icon(c, ic).FontSize(16)
 		ui.Text(c, label).FontSize(10.5).FontWeight(500)
 	})
@@ -205,7 +261,7 @@ func (a *app) worktreeButton(c *ui.Context, width float32) {
 	if w != nil {
 		title = branchLabel(*w)
 	}
-	b := barButton(c, icBranch, "Current worktree", title, "Worktree selector", width, a.treeMenu, true, true)
+	b := barButton(c, icBranch, "Current worktree", title, "Worktree selector", width, a.treeMenu, true, true).Shrink(1).MinWidth(96)
 	b.OnClick(func() { a.treeMenu = !a.treeMenu })
 	ui.PopoverBase(c, b, &a.treeMenu, func(p ui.Element) {
 		popoverPanel(p, 400)
@@ -266,7 +322,22 @@ func (a *app) remoteState() (ic *ui.SVG, title, detail, action string, enabled b
 
 func (a *app) remoteButton(c *ui.Context, width float32) {
 	ic, title, detail, action, enabled := a.remoteState()
-	b := barButton(c, ic, detail, title, title, width, false, enabled, false)
+	label := title
+	icon := func() {
+		color := muted
+		if action == "push" && enabled {
+			color = accent // something is ready to push
+		}
+		ui.Icon(c, ic).FontSize(16).TextColor(color).Shrink(0)
+	}
+	if running := a.runningRemote(); running != "" {
+		title = remoteDoing[running]
+		icon = func() { busyIcon(c, ic, 16) }
+	} else if showing(c, &a.remoteFlash, a.currentKey()) {
+		title = a.remoteFlash.text
+		icon = func() { ui.Icon(c, icCheck).FontSize(16).TextColor(green).Shrink(0) }
+	}
+	b := barButtonWith(c, icon, detail, title, label, width, false, enabled, false).Shrink(1).MinWidth(96)
 	if w := a.current(); w != nil && w.Upstream != "" {
 		b.Tooltip(fmt.Sprintf("%s · ↑%d ↓%d", w.Upstream, w.Ahead, w.Behind))
 	}
@@ -301,7 +372,8 @@ func (a *app) sidebarTabs(c *ui.Context) {
 			b.OnClick(tab.fn).Children(func() {
 				ui.Text(c, tab.label).FontSize(12.5).FontWeight(600)
 				if tab.count > 0 && roomy {
-					ui.Text(c, fmt.Sprint(tab.count)).FontSize(10.5).TextColor(muted).Padding(1, 6).Radius(8).Background(raised)
+					c.Key(fmt.Sprint("count:", tab.label, ":", tab.count))
+					ui.Text(c, fmt.Sprint(tab.count)).Transition(countChange).FontSize(10.5).TextColor(muted).Padding(1, 6).Radius(8).Background(raised)
 				}
 			})
 		}
@@ -354,7 +426,7 @@ func (a *app) worktreeList(c *ui.Context) {
 					}
 					count++
 					c.Key(w.Path)
-					b := ui.ButtonBase(c).FillWidth().Height(50).Padding(0, 10).Gap(10).Radius(6).Justify(ui.Start).Label("Worktree: " + w.Path).Tooltip(w.Path).Disabled(a.busy).TextColor(text)
+					b := ui.ButtonBase(c).FillWidth().Height(50).Padding(0, 10).Gap(10).Radius(6).Justify(ui.Start).Label("Worktree: " + w.Path).Tooltip(w.Path).Disabled(a.busy).TextColor(text).Transition(hoverFade)
 					if a.selected == w.Path {
 						b.Background(accent.Alpha(0.13))
 					} else if b.Hovered() {
@@ -440,7 +512,7 @@ func (a *app) detail(c *ui.Context, w *worktree) {
 				ui.Text(c, branchLabel(*w)).FontSize(20).FontWeight(700).SingleLine().FillWidth().Tooltip(branchLabel(*w))
 				ui.Row(c).FillWidth().Gap(6).Children(func() {
 					ui.Text(c, w.Path).FontSize(12).TextColor(muted).SingleLine().Shrink(1).MinWidth(0).Tooltip(w.Path)
-					copyPathButton(c, "Copy this worktree's path", a.copyPath)
+					a.copyButton(c, "Copy this worktree's path", w.Path)
 				})
 			})
 			if !w.Main && !w.Bare {

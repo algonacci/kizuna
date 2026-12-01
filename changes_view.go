@@ -51,12 +51,17 @@ func (a *app) changesSidebar(c *ui.Context) {
 			ui.Text(c, summary).FontSize(11.5).TextColor(muted).SingleLine().Grow(1).Basis(0).MinWidth(0)
 		})
 		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
+			// Keyed by worktree: rows leave softly after a commit, not when
+			// another worktree's list replaces this one.
+			c.Key("files:" + a.currentKey())
 			ui.Column(c).FillWidth().Padding(4, 0).Children(func() {
 				for _, ch := range w.Changes {
 					c.Key("file:" + ch.Path)
-					row := ui.Row(c).FillWidth().Height(rowHeight).Padding(0, 14).Gap(10)
+					row := ui.Row(c).FillWidth().Height(rowHeight).Padding(0, 14).Gap(10).Transition(rowExit)
 					if a.file == ch.Path {
 						row.Background(accent.Alpha(0.14))
+					} else if row.Hovered() {
+						row.Background(softLine)
 					}
 					row.ContextMenu(func(m *ui.Menu) { a.fileMenu(m, w, ch) })
 					row.Children(func() {
@@ -85,10 +90,26 @@ func (a *app) changesSidebar(c *ui.Context) {
 			padding, gap, descriptionHeight = 10, 6, 36
 		}
 		ui.Column(c).FillWidth().Shrink(0).Padding(padding).Gap(gap).BorderWidth(1, 0, 0, 0).BorderColor(softLine).Children(func() {
+			a.commitCardView(c)
 			disabled := a.busy || w.Bare || w.Prunable || w.StatusError != ""
-			ui.TextInput(c, &a.summary).Bind(&a.summaryInput).Label("Commit summary").Placeholder("Summary (required)").FillWidth().Disabled(disabled)
-			ui.TextArea(c, &a.description).Label("Commit description").Placeholder("Description").FillWidth().Height(descriptionHeight).MinHeight(descriptionHeight).Disabled(disabled)
-			commit := ui.PrimaryButton(c, a.commitLabel(w)).FillWidth().Disabled(disabled || strings.TrimSpace(a.summary) == "" || selected == 0).OnClick(a.commitSelected)
+			// Keyed: the card above comes and goes, and unkeyed siblings would
+			// hand their focus and state to one another.
+			c.Key("commit-summary")
+			ui.TextInput(c, &a.summary).Bind(&a.summaryInput).Label("Commit summary").Placeholder("Summary (required)").FillWidth().Disabled(disabled).OnChange(a.messageTyped)
+			c.Key("commit-description")
+			ui.TextArea(c, &a.description).Label("Commit description").Placeholder("Description").FillWidth().Height(descriptionHeight).MinHeight(descriptionHeight).Disabled(disabled).OnChange(a.messageTyped)
+			committing := a.operation == "Committing selected files…"
+			c.Key("commit-button")
+			commit := ui.PrimaryButton(c, "").Label(a.commitLabel(w)).FillWidth().Gap(8).Disabled(disabled || strings.TrimSpace(a.summary) == "" || selected == 0).OnClick(a.commitSelected)
+			pressable(c, commit).Children(func() {
+				if committing {
+					busyIcon(c, icCheck, 13)
+					ui.Text(c, "Committing…").SingleLine()
+					return
+				}
+				ui.Text(c, a.commitLabel(w)).SingleLine().Shrink(1).MinWidth(0)
+				ui.Text(c, commitHint()).FontSize(11).Opacity(0.7).SingleLine().Shrink(0)
+			})
 			switch {
 			case len(w.Changes) > 0 && selected == 0:
 				commit.Tooltip("Check at least one file")
@@ -232,7 +253,7 @@ func (a *app) emptyState(c *ui.Context, w *worktree) {
 				ui.Column(c).FillWidth().Background(surface).Radius(8).Border(1, line).Children(func() {
 					suggestion(c, "Open in terminal", "Build, test or run Git commands in this worktree.", openLabel(a.terminalApp, "terminal"), "", usable && !w.Bare, func() { a.openSelected(openTerminal) })
 					suggestion(c, "Open in editor", "Edit this worktree's files.", openLabel(a.editorApp, "editor"), "", usable && !w.Bare, func() { a.openSelected(openEditor) })
-					suggestion(c, "Show in file manager", w.Path, "Open folder", "", usable, func() { a.openSelected(openFolder) })
+					suggestion(c, "Show in file manager", w.Path, "Open folder", "", usable, func() { a.openSelected(openFolder) }, func() { a.copyPathText(c, "empty", 28) })
 					suggestion(c, "Work on another branch", "Check out a branch side by side in a new worktree.", "New worktree", k+"N", !a.busy, a.startCreate)
 				})
 			})
@@ -240,7 +261,8 @@ func (a *app) emptyState(c *ui.Context, w *worktree) {
 	})
 }
 
-func suggestion(c *ui.Context, title, detail, button, shortcut string, enabled bool, fn func()) {
+// extra draws more buttons before the main one.
+func suggestion(c *ui.Context, title, detail, button, shortcut string, enabled bool, fn func(), extra ...func()) {
 	ui.Row(c).FillWidth().MinHeight(60).Padding(10, 14).Gap(12).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Children(func() {
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(3).Children(func() {
 			ui.Text(c, title).FontSize(12.5).FontWeight(600)
@@ -248,6 +270,9 @@ func suggestion(c *ui.Context, title, detail, button, shortcut string, enabled b
 		})
 		if shortcut != "" {
 			ui.Text(c, shortcut).FontSize(11).TextColor(faint).Shrink(0)
+		}
+		for _, fn := range extra {
+			fn()
 		}
 		ui.Button(c, button).Shrink(0).Disabled(!enabled).OnClick(fn)
 	})
@@ -270,5 +295,60 @@ func (a *app) cloneView(c *ui.Context) {
 	dialogButtons(c, func() {
 		ui.Button(c, "Cancel").Disabled(a.busy).OnClick(func() { a.cloning = false })
 		ui.PrimaryButton(c, "Clone and open").Disabled(a.busy || a.cloneURL == "" || a.clonePath == "").OnClick(a.cloneRepository)
+	})
+}
+
+// commitCardView follows a commit made here with the toolbar's remote
+// action, never running it on its own (K4).
+func (a *app) commitCardView(c *ui.Context) {
+	card := a.card
+	if card == nil || a.repo == nil || card.repo != a.repo.Path || card.tree != a.selected {
+		return
+	}
+	ic, title, detail, _, enabled := a.remoteState()
+	action := a.cardAction()
+	c.Key("card:" + card.repo + ":" + card.tree + ":" + card.title)
+	ui.Column(c).FillWidth().Padding(10, 12).Gap(8).Radius(8).Background(surface).Border(1, line).Transition(cardEnter).Children(func() {
+		ui.Row(c).FillWidth().Gap(8).Children(func() {
+			ui.Icon(c, icCheck).FontSize(14).TextColor(green).Shrink(0)
+			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+				ui.Text(c, "Committed").FontSize(12).FontWeight(600)
+				ui.Text(c, card.title).FontSize(11.5).TextColor(muted).SingleLine().FillWidth().Tooltip(card.title)
+			})
+			x := ui.ButtonBase(c).Size(22, 22).Radius(5).Center().Shrink(0).Label("Dismiss").Tooltip("Dismiss").TextColor(muted).Transition(hoverFade)
+			if x.Hovered() {
+				x.Background(raised).TextColor(text)
+			}
+			pressable(c, x).OnClick(func() { a.card = nil }).Children(func() { ui.Text(c, "×").FontSize(15) })
+		})
+		if action == "" {
+			return
+		}
+		if action == "pull" {
+			ui.Text(c, detail).FontSize(11).TextColor(muted).SingleLine().FillWidth()
+		}
+		label := title
+		if running := a.runningRemote(); running == action {
+			label = remoteDoing[running]
+		}
+		c.Key("card-action")
+		b := ui.ButtonBase(c).FillWidth().Height(30).Radius(6).Gap(8).Center().Label(title).Tooltip(detail).
+			Disabled(!enabled).TextColor(text).Background(raised).Transition(hoverFade)
+		if !enabled {
+			b.Opacity(0.6)
+		} else if b.Hovered() {
+			b.Background(line)
+		}
+		pressable(c, b).OnClick(func() { a.remoteAction(action) }).Children(func() {
+			if a.runningRemote() == action {
+				busyIcon(c, ic, 14)
+			} else {
+				ui.Icon(c, ic).FontSize(14).TextColor(accent).Shrink(0)
+			}
+			ui.Text(c, label).FontSize(12.5).FontWeight(600).SingleLine()
+			if action == "push" {
+				ui.Text(c, primaryKey()+"P").FontSize(11).TextColor(faint).SingleLine().Shrink(0)
+			}
+		})
 	})
 }

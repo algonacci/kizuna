@@ -80,7 +80,7 @@ func TestCloseFormsFirst(t *testing.T) {
 func TestQuitAsksWhileGitRuns(t *testing.T) {
 	a, h, tt := closeFixture(t)
 	release := make(chan struct{})
-	a.runGitAction("Git push · origin…", false, func() error { <-release; return nil })
+	a.runGitAction("Git push · origin…", false, func() error { <-release; return nil }, nil)
 	tt.Frame()
 
 	pressW(tt)

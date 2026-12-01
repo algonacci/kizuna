@@ -124,6 +124,11 @@ var hoverFade = ui.ElementTransition{Colors: true, Duration: 120 * time.Millisec
 // barButton is a GitHub Desktop style toolbar section: an icon, a small
 // caption over a bold value, and a chevron when it opens a dropdown.
 func barButton(c *ui.Context, ic *ui.SVG, captionText, title, label string, width float32, open, enabled, dropdown bool) ui.Element {
+	return barButtonWith(c, func() { ui.Icon(c, ic).FontSize(16).TextColor(muted).Shrink(0) }, captionText, title, label, width, open, enabled, dropdown)
+}
+
+// barButtonWith is barButton with its own icon: a spinner or a check.
+func barButtonWith(c *ui.Context, icon func(), captionText, title, label string, width float32, open, enabled, dropdown bool) ui.Element {
 	b := ui.ButtonBase(c).Width(width).Shrink(0).FillHeight().Padding(0, 14).Gap(10).Justify(ui.Start).
 		Label(label).Tooltip(title).Disabled(!enabled).TextColor(text).Transition(hoverFade).BorderWidth(0, 1, 0, 0).BorderColor(softLine)
 	if !enabled {
@@ -133,8 +138,9 @@ func barButton(c *ui.Context, ic *ui.SVG, captionText, title, label string, widt
 	} else if b.Hovered() {
 		b.Background(softLine)
 	}
+	pressable(c, b)
 	b.Children(func() {
-		ui.Icon(c, ic).FontSize(16).TextColor(muted).Shrink(0)
+		icon()
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 			ui.Text(c, captionText).FontSize(10.5).TextColor(muted).SingleLine().FillWidth()
 			ui.Text(c, title).FontSize(13).FontWeight(600).SingleLine().FillWidth()
@@ -154,7 +160,7 @@ func popoverPanel(p ui.Element, width float32) {
 // menuRow is one clickable row of a dropdown: an icon (or a check for the
 // current choice), a title and an optional muted detail line.
 func menuRow(c *ui.Context, ic *ui.SVG, title, detail, shortcut, label string, current, enabled bool, fn func()) {
-	b := ui.ButtonBase(c).FillWidth().MinHeight(34).Padding(6, 10).Gap(10).Radius(6).Justify(ui.Start).Label(label).Tooltip(detail).Disabled(!enabled).TextColor(text)
+	b := ui.ButtonBase(c).FillWidth().MinHeight(34).Padding(6, 10).Gap(10).Radius(6).Justify(ui.Start).Label(label).Tooltip(detail).Disabled(!enabled).TextColor(text).Transition(hoverFade)
 	if !enabled {
 		b.Opacity(0.45)
 	} else if b.Hovered() {

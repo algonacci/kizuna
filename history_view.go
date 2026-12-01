@@ -199,7 +199,7 @@ func (a *app) historySidebar(c *ui.Context) {
 				for _, cm := range h.list.Commits {
 					c.Key("commit:" + cm.Hash)
 					b := ui.ButtonBase(c).FillWidth().Height(48).Shrink(0).Padding(0, 14).Gap(8).Justify(ui.Start).
-						Label("Commit "+cm.Short+": "+cm.Subject).Tooltip(cm.Subject).TextColor(text).BorderWidth(0, 0, 1, 0).BorderColor(softLine)
+						Label("Commit "+cm.Short+": "+cm.Subject).Tooltip(cm.Subject).TextColor(text).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Transition(hoverFade)
 					if cm.Hash == h.selected {
 						b.Background(accent.Alpha(0.14))
 					} else if b.Hovered() {
@@ -253,7 +253,7 @@ func (a *app) historyView(c *ui.Context) {
 			ui.Row(c).FillWidth().Gap(8).Children(func() {
 				ui.Text(c, cm.Author+" · "+cm.Time.Format("Jan 2, 2006 15:04")).FontSize(11.5).TextColor(muted).SingleLine().Shrink(1).MinWidth(0)
 				ui.Text(c, cm.Short).Font("monospace").FontSize(11.5).TextColor(accent).Shrink(0)
-				copyPathButton(c, "Copy SHA", func() { a.copyText(cm.Hash) })
+				a.copyButton(c, "Copy SHA", cm.Hash)
 			})
 			if h.detail != nil {
 				if _, body, ok := strings.Cut(h.detail.Message, "\n"); ok && strings.TrimSpace(body) != "" {
@@ -288,7 +288,7 @@ func (a *app) historyView(c *ui.Context) {
 							if ch.From != "" {
 								title = ch.From + " → " + ch.Path
 							}
-							b := ui.ButtonBase(c).FillWidth().Height(28).Shrink(0).Padding(0, 12).Gap(8).Justify(ui.Start).Label("File: " + ch.Path).Tooltip(title).TextColor(text)
+							b := ui.ButtonBase(c).FillWidth().Height(28).Shrink(0).Padding(0, 12).Gap(8).Justify(ui.Start).Label("File: " + ch.Path).Tooltip(title).TextColor(text).Transition(hoverFade)
 							if ch.Path == h.file {
 								b.Background(accent.Alpha(0.14))
 							} else if b.Hovered() {

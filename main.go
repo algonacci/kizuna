@@ -53,6 +53,8 @@ func (a *app) installMenu() {
 			item("Close", "CmdOrCtrl+W", a.closeInner),
 		}},
 		{Label: "Repository", Submenu: []*mygo.MenuItem{
+			cmd("Commit Selected Files", "", "commit"),
+			{Type: mygo.MenuItemSeparator},
 			cmd("Fetch", "CmdOrCtrl+Shift+T", "fetch"),
 			cmd("Pull", "CmdOrCtrl+Shift+P", "pull"),
 			cmd("Push", "CmdOrCtrl+P", "push"),

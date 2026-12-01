@@ -2,7 +2,7 @@
 
 A native Git worktree client. Parallel branches, one home.
 
-Built with **Go 1.27.3 + MyGo v0.7.4**, following the native desktop conventions
+Built with **Go 1.27.3 + MyGo v0.10.0**, following the native desktop conventions
 in `second-brain/Go-MyGo-GUI-Desktop`.
 
 The interface follows GitHub Desktop's layout in the quiet chrome of Nimbo and
@@ -14,7 +14,9 @@ when behind, *Push* when ahead, *Publish branch* without an upstream, otherwise
 *Fetch*. The sidebar has **Changes** and **Worktrees** tabs; the commit summary,
 description and **Commit to ‹branch›** button stay pinned under the file list.
 The right pane shows the selected file's diff, or "No local changes" with next
-steps. Clone, New worktree, Remove, Quit and Keyboard shortcuts share one modal
+steps. **Add** and **Clone** stay in the top bar while a repository is open.
+After a commit, a card above the form offers the same Push, Publish or Pull as
+the top bar; nothing is pushed until it is clicked. Clone, New worktree, Remove, Quit and Keyboard shortcuts share one modal
 dialog style with a dimmed backdrop. A title bar button cycles the appearance
 System → Light → Dark (default System).
 
@@ -42,7 +44,7 @@ System → Light → Dark (default System).
   editor, show it in the file manager), a commit (copy its SHA) or a worktree.
 - Buttons and menus name the app they open, as in "Open in Tomori"; the fetch
   button says when any worktree last fetched.
-- Copy the current worktree's path from the status bar, the worktree dropdown,
+- Copy the current worktree's path from the status bar, the "No local changes" page, the worktree dropdown,
   the Worktrees detail, the Repository menu, or the command palette.
 - Open a worktree in the file manager, a terminal or a code editor. The terminal
   is Tomori when installed (also when it is not on PATH), else Terminal on macOS, PowerShell on Windows, or
@@ -93,7 +95,7 @@ go run . /absolute/path/to/repository
 ```
 
 Keyboard shortcuts: **Cmd/Ctrl+O** adds a repository, **Cmd/Ctrl+N** creates a
-worktree, **Cmd/Ctrl+R** refreshes, **Cmd/Ctrl+Shift+T** fetches,
+worktree, **Cmd/Ctrl+Enter** commits the checked files while the form is shown, **Cmd/Ctrl+R** refreshes, **Cmd/Ctrl+Shift+T** fetches,
 **Cmd/Ctrl+Shift+P** pulls, **Cmd/Ctrl+P** pushes, **Cmd/Ctrl+/** shows all
 shortcuts, **Cmd/Ctrl+K** searches and runs any command, **Cmd/Ctrl+B** shows or
 hides the sidebar, **Cmd/Ctrl+F** goes to the worktree filter when it is shown,
@@ -152,6 +154,7 @@ not substitute for testing native file dialogs and terminal launching on the OS.
 | `repository_identity.go` | Remote URL to owner/repository identity |
 | `app.go` | App state, asynchronous jobs, queued UI updates |
 | `view.go`, `changes_view.go`, `theme.go` | Native interface and palette |
+| `quick.go` | Commit check, post-commit card, success marks, motion |
 | `main.go` | Window, menu, folder dialog, desktop integration |
 | `config.go` | Recent repositories with atomic file replacement |
 

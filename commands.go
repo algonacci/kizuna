@@ -31,6 +31,9 @@ func (a *app) commands() []command {
 		{"add", "Add repository", k + "O", ui.Cmd, ui.KeyO, idle, a.pickRepository},
 		{"clone", "Clone repository", "", 0, 0, idle, a.startClone},
 		{"create", "New worktree", k + "N", ui.Cmd, ui.KeyN, idle && repo, a.startCreate},
+		// execute closes the dropdowns before running a command; commit must not
+		// run through one (KIZ-QA-004), so it checks them here.
+		{"commit", "Commit selected files", commitHint(), ui.Cmd, ui.KeyEnter, w != nil && idle && !a.repoMenu && !a.treeMenu, a.commitSelected},
 		{"refresh", "Refresh", k + "R", ui.Cmd, ui.KeyR, idle && repo, a.refresh},
 		{"fetch", "Fetch", k + "Shift+T", ui.Cmd | ui.Shift, ui.KeyT, remote, func() { a.remoteAction("fetch") }},
 		{"pull", "Pull", k + "Shift+P", ui.Cmd | ui.Shift, ui.KeyP, remote, func() { a.remoteAction("pull") }},
@@ -110,7 +113,13 @@ func (a *app) shortcuts(c *ui.Context) {
 	c.OnShortcut(ui.Cmd, ui.KeyW, a.closeInner)
 	for _, cmd := range a.commands() {
 		if cmd.key != 0 {
-			c.OnShortcut(cmd.mods, cmd.key, func() { a.execute(cmd.id) })
+			c.OnShortcut(cmd.mods, cmd.key, func() {
+				// Holding Primary+Enter is one press (KIZ-QA-005).
+				if cmd.id == "commit" && c.ShortcutRepeated() {
+					return
+				}
+				a.execute(cmd.id)
+			})
 		}
 	}
 }

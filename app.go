@@ -78,6 +78,10 @@ type app struct {
 	appsChanged            func()
 	// fullScreen enters or leaves full screen; main sets it.
 	fullScreen func()
+	// card follows a commit made here; remoteFlash and copyFlash are the
+	// short success marks of the toolbar's remote action and Copy path.
+	card                   *commitCard
+	remoteFlash, copyFlash flash
 }
 
 func newApp(h host) *app {
@@ -210,6 +214,7 @@ func (a *app) selectTree(path string) {
 		return
 	}
 	a.selected = path
+	a.card = nil
 	a.creating = false
 	a.removing = false
 	a.managing = false
@@ -324,6 +329,7 @@ func (a *app) syncChanges(reset bool) {
 		a.summary, a.description = "", ""
 		a.remote = ""
 	}
+	defer a.syncCard() // once the remote is chosen below
 	w := a.current()
 	if w == nil {
 		a.selectFile("")
@@ -431,7 +437,8 @@ func (a *app) selectedChanges() []change {
 }
 
 // Refresh after failures too: hooks, transport errors and pulls can change disk state.
-func (a *app) runGitAction(label string, clearCommit bool, fn func() error) {
+// done runs on the UI thread only when fn and the refresh both succeeded.
+func (a *app) runGitAction(label string, clearCommit bool, fn func() error, done func()) {
 	if a.busy || a.repo == nil {
 		return
 	}
@@ -459,25 +466,43 @@ func (a *app) runGitAction(label string, clearCommit bool, fn func() error) {
 				a.report(err)
 			} else if reloadErr != nil {
 				a.report(fmt.Errorf("Action completed; refresh failed: %w", reloadErr))
+			} else if done != nil {
+				done()
 			}
 		})
 	}()
 }
 func (a *app) commitSelected() {
-	w := a.current()
-	if a.busy || w == nil {
+	if ok, reason := a.commitBlock(); !ok {
+		if reason != "" {
+			a.message, a.errorMessage = reason, true
+			if strings.TrimSpace(a.summary) == "" {
+				a.summaryInput.Focus()
+			}
+		}
 		return
 	}
+	w := a.current()
+	key := a.currentKey()
+	repo, tree := a.repo.Path, a.selected
 	dir, summary, description, changes := w.Path, a.summary, a.description, a.selectedChanges()
-	a.runGitAction("Committing selected files…", true, func() error { return commitFiles(a.ctx, dir, summary, description, changes) })
+	a.card = nil
+	a.runGitAction("Committing selected files…", true, func() error { return commitFiles(a.ctx, dir, summary, description, changes) }, func() {
+		if a.currentKey() == key {
+			a.card = &commitCard{repo: repo, tree: tree, title: strings.TrimSpace(summary)}
+		}
+	})
 }
 func (a *app) remoteAction(action string) {
 	w := a.current()
 	if a.busy || w == nil || action == "" || a.remote == "" {
 		return
 	}
-	dir, remote := w.Path, a.remote
-	a.runGitAction("Git "+action+" · "+remote+"…", false, func() error { return syncRemote(a.ctx, dir, action, remote) })
+	dir, remote, key := w.Path, a.remote, a.currentKey()
+	a.remoteFlash = flash{}
+	a.runGitAction("Git "+action+" · "+remote+"…", false, func() error { return syncRemote(a.ctx, dir, action, remote) }, func() {
+		a.remoteFlash = flash{key: key, text: remoteDone[action]}
+	})
 }
 
 func (a *app) startClone() {
@@ -572,12 +597,24 @@ func (a *app) copyPath() {
 	}
 }
 
-func (a *app) copyText(s string) {
+// copyMarked is copyText for a copy button, named by id: that button
+// alone also shows a success mark, for s only.
+func (a *app) copyMarked(id, s string) {
+	a.copyFlash = flash{}
+	if a.copyText(s) {
+		a.copyFlash = flash{key: a.copyKey(id, s), text: "Copied"}
+	}
+}
+
+func (a *app) copyKey(id, s string) string { return id + "\x00" + a.currentKey() + "\x00" + s }
+
+func (a *app) copyText(s string) bool {
 	if err := a.host.CopyText(s); err != nil {
 		a.report(fmt.Errorf("Could not copy: %w", err))
-		return
+		return false
 	}
 	a.message, a.errorMessage = "Copied "+s, false
+	return true
 }
 
 func (a *app) setApps(terminal, editor string) {
