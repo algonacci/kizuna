@@ -100,7 +100,8 @@ func (a *app) toolbar(c *ui.Context) {
 	inset := c.TitleBar()
 	width, _ := c.Size()
 	logo := a.repo == nil
-	ui.Row(c).FillWidth().Height(max(inset.Height, 52)).Shrink(0).Padding(0, inset.Right+6, 0, inset.Left).Background(panel).BorderWidth(0, 0, 1, 0).BorderColor(softLine).DragWindow().AlignItems(ui.Stretch).Children(func() {
+	left, right := headerInset(inset.Left), max(headerInset(inset.Right), 6)
+	ui.Row(c).FillWidth().Height(max(inset.Height, headerHeight)).Shrink(0).Padding(0, right, 0, left).Background(panel).BorderWidth(0, 0, 1, 0).BorderColor(softLine).DragWindow().AlignItems(ui.Stretch).Children(func() {
 		if logo {
 			ui.Row(c).Shrink(0).Padding(0, 14).Gap(9).Children(func() {
 				ui.Box(c).Size(26, 26).Radius(8).LinearGradient(brandGradient).Center().Children(func() { ui.Icon(c, icBranch).FontSize(15).TextColor(ui.Hex("#ffffff")) })
@@ -111,9 +112,9 @@ func (a *app) toolbar(c *ui.Context) {
 		}
 		if a.repo != nil {
 			section := a.paneWidth(c)
-			// The first section starts after the title bar inset; trimming it
-			// keeps its right edge on the sidebar's.
-			a.repositoryButton(c, section-inset.Left)
+			// The first section starts after the window controls and G;
+			// trimming it keeps its right edge on the sidebar's.
+			a.repositoryButton(c, section-left)
 			a.worktreeButton(c, section)
 			a.remoteButton(c, section)
 		}

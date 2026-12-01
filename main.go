@@ -93,7 +93,7 @@ func main() {
 		if runtime.GOOS == "darwin" {
 			style = mygo.TitleBarHidden
 		}
-		d.win = mygo.NewWindow(mygo.WindowOptions{Title: "Kizuna", Width: 1180, Height: 780, MinWidth: 760, MinHeight: 520, TitleBarStyle: style, TitleBarHeight: 52, Content: ui.View(a.view)})
+		d.win = mygo.NewWindow(mygo.WindowOptions{Title: "Kizuna", Width: 1180, Height: 780, MinWidth: 760, MinHeight: 520, TitleBarStyle: style, TitleBarHeight: headerHeight, TrafficLightPosition: trafficLights, Content: ui.View(a.view)})
 		a.installMenu()
 		a.appsChanged = a.installMenu
 		a.fullScreen = d.win.ToggleFullScreen
