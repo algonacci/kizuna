@@ -401,7 +401,7 @@ func snapshots(t *testing.T, out, mode string) {
 	a.summary = "Add changes-first workspace"
 	a.openCommands()
 	both("palette")
-	a.palette = false
+	a.palette.Open = false
 	a.keyboardHelp = true
 	both("shortcuts-open")
 	a.keyboardHelp = false
@@ -432,6 +432,9 @@ func snapshots(t *testing.T, out, mode string) {
 	a.fetchFailed, a.fetchFailKey = "offline", treeKey(a.repo.Path, a.remote)
 	both("fetch-failed")
 	a.fetchFailed = ""
+	a.errorText = "git push: remote rejected main (pre-receive hook declined)"
+	save("error")
+	a.errorText = ""
 	a.selected = a.repo.Trees[1].Path
 	a.managing = true
 	both("worktrees")

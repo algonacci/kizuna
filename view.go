@@ -34,10 +34,18 @@ func (a *app) view(c *ui.Context) {
 	a.shortcuts(c)
 	ui.Column(c).Fill().Background(base).Children(func() {
 		a.toolbar(c)
+		// Keyed: the banner coming and going must not hand the workspace's
+		// focus and input state to another element.
+		if a.errorText != "" {
+			c.Key("error-banner")
+			errorBanner(c, a.errorText, func() { a.errorText = "" })
+		}
 		if a.repo == nil {
+			c.Key("welcome")
 			a.welcome(c)
 		} else {
 			sidebar := a.paneWidth(c)
+			c.Key("workspace")
 			ui.Row(c).Grow(1).MinHeight(0).FillWidth().AlignItems(ui.Stretch).Children(func() {
 				if !a.sidebarHidden {
 					ui.Column(c).Width(sidebar).Shrink(0).MinHeight(0).Background(panel).BorderWidth(0, 1, 0, 0).BorderColor(softLine).Children(func() {
@@ -71,6 +79,7 @@ func (a *app) view(c *ui.Context) {
 }
 
 func (a *app) statusBar(c *ui.Context) {
+	c.Key("status-bar")
 	ui.Row(c).FillWidth().Height(26).Shrink(0).Padding(0, 14).Gap(10).Background(panel).BorderWidth(1, 0, 0, 0).BorderColor(softLine).Children(func() {
 		color, dot := muted, muted
 		if a.errorMessage {
@@ -106,7 +115,7 @@ func (a *app) copyPathText(c *ui.Context, id string, height float32) {
 		return
 	}
 	copied := showing(c, &a.copyFlash, a.copyKey(id, w.Path))
-	b := ui.ButtonBase(c).Width(86).Height(height).Shrink(0).Radius(5).Gap(5).Center().
+	b := ui.ButtonBase(c).Width(86).Height(height).Shrink(0).Radius(smallRadius).Gap(5).Center().
 		Label("Copy path").Tooltip("Copy this worktree's path").TextColor(muted).Transition(hoverFade)
 	if copied {
 		b.TextColor(green)
@@ -126,7 +135,7 @@ func (a *app) copyPathText(c *ui.Context, id string, height float32) {
 // copyButton is an icon that copies s and turns into a check.
 func (a *app) copyButton(c *ui.Context, label, s string) {
 	copied := showing(c, &a.copyFlash, a.copyKey(label, s))
-	b := ui.ButtonBase(c).Size(20, 20).Radius(5).Center().Shrink(0).Label(label).Tooltip(label).TextColor(muted).Transition(hoverFade)
+	b := ui.ButtonBase(c).Size(20, 20).Radius(smallRadius).Center().Shrink(0).Label(label).Tooltip(label).TextColor(muted).Transition(hoverFade)
 	ic := icClone
 	if copied {
 		ic = icCheck
@@ -163,11 +172,13 @@ func (a *app) toolbar(c *ui.Context) {
 		if a.repo != nil {
 			// Add and Clone stay in sight once a repository is open (K1);
 			// the welcome page has its own big buttons.
-			k := primaryKey()
-			a.toolButton(c, icPlus, "Add", "Add repository", "Add repository ("+k+"O)", "add")
-			a.toolButton(c, icPull, "Clone", "Clone repository", "Clone repository", "clone")
+			a.toolButton(c, icPlus, "Add", "Add repository", "Add repository ("+ui.ShortcutText(ui.Cmd, ui.KeyO)+")", false, func() { a.execute("add") })
+			a.toolButton(c, icPull, "Clone", "Clone repository", "Clone repository", false, func() { a.execute("clone") })
 		}
 		a.themeButton(c)
+		// Commands is a search glass, never ⌘: the Mac glyph means nothing on
+		// Linux and Windows (UI-013).
+		a.toolButton(c, icSearch, "Commands", "Commands", "Commands ("+ui.ShortcutText(ui.Cmd, ui.KeyK)+")", true, a.openCommands)
 	})
 }
 
@@ -180,9 +191,9 @@ func (a *app) paneWidth(c *ui.Context) float32 {
 }
 
 // toolButton is a stacked icon-and-word button of the toolbar, as the
-// appearance button; it runs a catalog command, guards included.
-func (a *app) toolButton(c *ui.Context, ic *ui.SVG, word, label, tooltip, id string) {
-	enabled := !a.busy && !a.modal()
+// appearance button; run goes through a guard (execute, openCommands).
+func (a *app) toolButton(c *ui.Context, ic *ui.SVG, word, label, tooltip string, whileBusy bool, run func()) {
+	enabled := (whileBusy || !a.busy) && !a.modal()
 	b := ui.ButtonBase(c).Width(58).Shrink(0).Column().Center().Gap(4).Radius(8).Margin(6, 0).
 		Label(label).Tooltip(tooltip).Disabled(!enabled).TextColor(muted).Transition(hoverFade)
 	if !enabled {
@@ -190,7 +201,7 @@ func (a *app) toolButton(c *ui.Context, ic *ui.SVG, word, label, tooltip, id str
 	} else if b.Hovered() {
 		b.Background(raised).TextColor(text)
 	}
-	pressable(c, b).OnClick(func() { a.execute(id) }).Children(func() {
+	pressable(c, b).OnClick(run).Children(func() {
 		ui.Icon(c, ic).FontSize(16)
 		ui.Text(c, word).FontSize(10.5).FontWeight(500)
 	})
@@ -257,10 +268,9 @@ func (a *app) repositoryButton(c *ui.Context, width float32) {
 			}
 		}
 		menuSeparator(c)
-		k := primaryKey()
-		menuRow(c, icFolder, "Add repository…", "", k+"O", "Add repository", false, !a.busy, func() { a.repoMenu = false; a.pickRepository() })
+		menuRow(c, icFolder, "Add repository…", "", ui.ShortcutText(ui.Cmd, ui.KeyO), "Add repository", false, !a.busy, func() { a.repoMenu = false; a.pickRepository() })
 		menuRow(c, icClone, "Clone repository…", "", "", "Clone repository", false, !a.busy, func() { a.repoMenu = false; a.startClone() })
-		menuRow(c, icRefresh, "Refresh", "", k+"R", "Refresh", false, !a.busy, func() { a.repoMenu = false; a.refresh() })
+		menuRow(c, icRefresh, "Refresh", "", ui.ShortcutText(ui.Cmd, ui.KeyR), "Refresh", false, !a.busy, func() { a.repoMenu = false; a.refresh() })
 	})
 }
 
@@ -288,9 +298,8 @@ func (a *app) worktreeButton(c *ui.Context, width float32) {
 			})
 		})
 		menuSeparator(c)
-		k := primaryKey()
 		usable := !a.busy && w != nil && !w.Prunable
-		menuRow(c, icPlus, "New worktree…", "", k+"N", "New worktree", false, !a.busy, func() { a.treeMenu = false; a.startCreate() })
+		menuRow(c, icPlus, "New worktree…", "", ui.ShortcutText(ui.Cmd, ui.KeyN), "New worktree", false, !a.busy, func() { a.treeMenu = false; a.startCreate() })
 		menuRow(c, icTree, "Manage worktrees", "", "", "Manage worktrees", false, true, func() { a.treeMenu = false; a.showWorktrees() })
 		menuRow(c, icClone, "Copy path", "", "", "Copy worktree path", false, w != nil, func() { a.treeMenu = false; a.copyPath() })
 		menuRow(c, icFolder, "Open folder", "", "", "Open folder", false, usable, func() { a.treeMenu = false; a.openSelected(openFolder) })
@@ -412,7 +421,7 @@ func (a *app) worktreeList(c *ui.Context) {
 					}
 					count++
 					c.Key(w.Path)
-					b := ui.ButtonBase(c).FillWidth().Height(50).Padding(0, 10).Gap(10).Radius(6).Justify(ui.Start).Label("Worktree: " + w.Path).Tooltip(w.Path).Disabled(a.busy).TextColor(text).Transition(hoverFade)
+					b := ui.ButtonBase(c).FillWidth().Height(50).Padding(0, 10).Gap(10).Radius(radius).Justify(ui.Start).Label("Worktree: " + w.Path).Tooltip(w.Path).Disabled(a.busy).TextColor(text).Transition(hoverFade)
 					dim := faint
 					if a.selected == w.Path || b.Hovered() {
 						dim = muted
@@ -592,11 +601,11 @@ func (a *app) detail(c *ui.Context, w *worktree) {
 // A modal holds the window's shortcuts, so each dialog takes Primary+W
 // itself.
 func (a *app) formDialogs(c *ui.Context) {
-	dialog(c, &a.cloning, 540, a.busy, func() { c.OnShortcut(ui.Cmd, ui.KeyW, a.closeInner); a.cloneView(c) })
+	dialog(c, &a.cloning, formWidth, a.busy, func() { c.OnShortcut(ui.Cmd, ui.KeyW, a.closeInner); a.cloneView(c) })
 	if a.repo != nil {
-		dialog(c, &a.creating, 540, a.busy, func() { c.OnShortcut(ui.Cmd, ui.KeyW, a.closeInner); a.createView(c) })
+		dialog(c, &a.creating, formWidth, a.busy, func() { c.OnShortcut(ui.Cmd, ui.KeyW, a.closeInner); a.createView(c) })
 		removing := a.removing && a.managing
-		dialog(c, &removing, 440, a.busy, func() { c.OnShortcut(ui.Cmd, ui.KeyW, a.closeInner); a.removeView(c) })
+		a.removeDialog(c, &removing)
 		if !removing {
 			a.removing = false
 		}
@@ -638,14 +647,15 @@ func (a *app) createView(c *ui.Context) {
 	})
 }
 
-func (a *app) removeView(c *ui.Context) {
+// removeDialog asks with MyGo's alert (UI-005): Cancel holds the focus
+// and Enter; removing is the destructive choice.
+func (a *app) removeDialog(c *ui.Context, open *bool) {
 	name := "this worktree"
 	if w := a.current(); w != nil {
 		name = filepath.Base(w.Path)
 	}
-	dialogTitle(c, "Remove "+name+"?", "The worktree directory is deleted; its branch is kept. Git refuses when there are uncommitted or untracked files.")
-	dialogButtons(c, func() {
-		ui.Button(c, "Cancel").AutoFocus().Disabled(a.busy).OnClick(func() { a.removing = false })
-		ui.Button(c, "Remove worktree").TextColor(red).Disabled(a.busy).OnClick(func() { a.mutate("remove") })
-	})
+	if ui.AlertDialogWith(c, open, "Remove "+name+"?", "The worktree directory is deleted; its branch is kept. Git refuses when there are uncommitted or untracked files.",
+		ui.AlertButton{Label: "Cancel"}, ui.AlertButton{Label: "Remove worktree", Destructive: true}) == 1 {
+		a.mutate("remove")
+	}
 }

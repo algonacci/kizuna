@@ -181,7 +181,7 @@ func (a *app) commitButton(c *ui.Context, w *worktree, selected int) {
 	words, branch, ready := a.commitWords(w, selected)
 	committing := a.operation == "Committing selected files…"
 	off := a.busy || w.Bare || w.Prunable || w.StatusError != "" || len(w.Changes) == 0
-	b := ui.ButtonBase(c).FillWidth().Height(30).Shrink(0).Padding(0, 10).Radius(8).Gap(8).Center().
+	b := ui.ButtonBase(c).FillWidth().Height(controlHeight).Shrink(0).Padding(0, 10).Radius(radius).Gap(8).Center().
 		Label(a.commitLabel(w)).Disabled(off).DimDisabled(false).Transition(hoverFade)
 	hovered, held := !off && b.Hovered(), !off && b.Pressed()
 	switch {
@@ -216,7 +216,7 @@ func (a *app) commitButton(c *ui.Context, w *worktree, selected int) {
 			}
 		})
 		if ready {
-			ui.Text(c, commitHint()).FontSize(11).SingleLine().Shrink(0)
+			ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyEnter)).FontSize(11).SingleLine().Shrink(0)
 		}
 	})
 }

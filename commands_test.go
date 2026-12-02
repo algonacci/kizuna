@@ -11,7 +11,7 @@ import (
 func TestPaletteRunsGuardedCommands(t *testing.T) {
 	a, h, tt := closeFixture(t)
 	tt.Key(ui.Cmd, ui.KeyK)
-	if !a.palette || !tt.Focused("Search commands") {
+	if !a.palette.Open || !tt.Focused("Search commands") {
 		t.Fatal("palette did not take the keyboard")
 	}
 	// Nothing runs behind the palette, from the keyboard or the menu.
@@ -19,23 +19,23 @@ func TestPaletteRunsGuardedCommands(t *testing.T) {
 	a.execute("create")
 	pressW(tt)
 	a.closeInner()
-	if a.creating || h.quit || !a.palette {
+	if a.creating || h.quit || !a.palette.Open {
 		t.Fatal("acted behind the palette")
 	}
 	tt.Type("no such command")
 	tt.Key(0, ui.KeyEnter)
-	if !a.palette || !tt.HasText("No matching commands") {
+	if !a.palette.Open || !tt.HasText("No matching commands") {
 		t.Fatal("empty results ran something")
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if a.palette {
+	if a.palette.Open {
 		t.Fatal("Escape left the palette open")
 	}
 	tt.Key(ui.Cmd, ui.KeyK)
 	tt.Type("new work")
 	tt.Key(0, ui.KeyEnter)
-	if a.palette || !a.creating {
+	if a.palette.Open || !a.creating {
 		t.Fatal("Enter did not run the chosen command")
 	}
 	// The menu's commands wait for a dialog too.
@@ -48,12 +48,20 @@ func TestPaletteRunsGuardedCommands(t *testing.T) {
 
 func TestPaletteOffersOnlyAvailableCommands(t *testing.T) {
 	a, _ := appFixture(t)
-	for _, cmd := range a.matchingCommands() {
-		switch cmd.id {
-		case "push", "create", "sidebar", "find":
-			t.Fatalf("%s is offered without a repository", cmd.id)
+	for _, id := range []string{"push", "create", "sidebar", "find"} {
+		if enabledCommand(a, id) {
+			t.Fatalf("%s is offered without a repository", id)
 		}
 	}
+}
+
+func enabledCommand(a *app, id string) bool {
+	for _, cmd := range a.commands() {
+		if cmd.id == id {
+			return cmd.enabled
+		}
+	}
+	return false
 }
 
 func TestSidebarAndFilterKeys(t *testing.T) {
@@ -105,7 +113,8 @@ func TestFullScreenKeyAndHelp(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeySlash)
 	texts := strings.Join(tt.Texts(), "\n")
-	for _, s := range []string{primaryKey() + "K", primaryKey() + "B", primaryKey() + "F", primaryKey() + "/", primaryKey() + "W", fullScreenHint(), "Esc"} {
+	fsMods, fsKey := fullScreenKey()
+	for _, s := range []string{ui.ShortcutText(ui.Cmd, ui.KeyK), ui.ShortcutText(ui.Cmd, ui.KeyB), ui.ShortcutText(ui.Cmd, ui.KeyF), ui.ShortcutText(ui.Cmd, ui.KeySlash), ui.ShortcutText(ui.Cmd, ui.KeyW), ui.ShortcutText(fsMods, fsKey), "Esc"} {
 		if !strings.Contains(texts, s) {
 			t.Errorf("help does not list %s", s)
 		}

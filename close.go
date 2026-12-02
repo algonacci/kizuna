@@ -1,26 +1,17 @@
 package main
 
 import (
-	"runtime"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 )
-
-// primaryKey names the platform's command modifier as the keyboard shows it.
-func primaryKey() string {
-	if runtime.GOOS == "darwin" {
-		return "⌘"
-	}
-	return "Ctrl+"
-}
 
 // closeInner is Primary+W (and File > Close): it closes the innermost open
 // thing — the Clone or New worktree dialog, an open dropdown, the remove
 // prompt — as their Cancel buttons (or Esc) do, and otherwise asks to quit. Behind a dialog it
 // does nothing; Esc closes dialogs.
 func (a *app) closeInner() {
-	if a.palette || a.keyboardHelp || a.confirmQuit || a.allowClose {
+	if a.palette.Open || a.keyboardHelp || a.confirmQuit || a.allowClose {
 		return
 	}
 	switch {
@@ -67,7 +58,7 @@ func (a *app) requestQuit() {
 		a.quit()
 		return
 	}
-	a.palette, a.keyboardHelp = false, false
+	a.palette.Open, a.keyboardHelp = false, false
 	a.confirmQuit = true
 }
 
@@ -88,19 +79,18 @@ func (a *app) quit() {
 	a.host.Quit()
 }
 
+// quitDialog asks with MyGo's alert (UI-005): Cancel holds the focus and
+// Enter; quitting is the destructive choice.
 func (a *app) quitDialog(c *ui.Context) {
-	dialog(c, &a.confirmQuit, 460, false, func() {
-		reasons := a.quitReasons()
-		if len(reasons) == 0 {
-			reasons = []string{"Nothing is running any more."}
-		}
-		dialogTitle(c, "Quit Kizuna?", "")
-		for _, reason := range reasons {
-			ui.Text(c, reason).FontSize(12.5).TextColor(muted).Wrap().FillWidth()
-		}
-		dialogButtons(c, func() {
-			ui.Button(c, "Cancel").AutoFocus().OnClick(a.cancelQuit)
-			ui.Button(c, "Quit Kizuna").TextColor(red).OnClick(a.quit)
-		})
-	})
+	reasons := a.quitReasons()
+	if len(reasons) == 0 {
+		reasons = []string{"Nothing is running any more."}
+	}
+	switch ui.AlertDialogWith(c, &a.confirmQuit, "Quit Kizuna?", strings.Join(reasons, " "),
+		ui.AlertButton{Label: "Cancel"}, ui.AlertButton{Label: "Quit Kizuna", Destructive: true}) {
+	case 0, ui.AlertDismissed:
+		a.cancelQuit()
+	case 1:
+		a.quit()
+	}
 }

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"runtime"
 	"strings"
 	"time"
 
@@ -114,13 +113,6 @@ func (a *app) commitBlock() (ok bool, reason string) {
 		return false, "Check at least one file"
 	}
 	return true, ""
-}
-
-func commitHint() string {
-	if runtime.GOOS == "darwin" {
-		return "⌘↵"
-	}
-	return "Ctrl+Enter"
 }
 
 // pressable shrinks a button a little while it is held (K5), and not at

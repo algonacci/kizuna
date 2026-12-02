@@ -126,7 +126,7 @@ func TestPrimaryEnterCommitsThenOffersPush(t *testing.T) {
 	a.summary = "Add a"
 	for i, block := range []func(bool){
 		func(on bool) { a.repoMenu = on },
-		func(on bool) { a.palette = on },
+		func(on bool) { a.palette.Open = on },
 		func(on bool) { a.history.shown = on },
 		func(on bool) { a.sidebarHidden = on },
 	} {

@@ -2,7 +2,7 @@
 
 A native Git worktree client. Parallel branches, one home.
 
-Built with **Go 1.27.3 + MyGo v0.10.0**, following the native desktop conventions
+Built with **Go 1.27.3 + MyGo v0.11.1**, following the native desktop conventions
 in `second-brain/Go-MyGo-GUI-Desktop`.
 
 The interface follows GitHub Desktop's layout in the quiet chrome of Nimbo and
@@ -19,9 +19,14 @@ description and **Commit to ‹branch›** button stay pinned under the file lis
 The right pane shows the selected file's diff, or "No local changes" with next
 steps. **Add** and **Clone** stay in the top bar while a repository is open.
 After a commit, a card above the form offers the same Push, Publish or Pull as
-the top bar, which steps back to a tint meanwhile; nothing is pushed until it is clicked. Clone, New worktree, Remove, Quit and Keyboard shortcuts share one modal
-dialog style with a dimmed backdrop. A title bar button cycles the appearance
-System → Light → Dark (default System).
+the top bar, which steps back to a tint meanwhile; nothing is pushed until it is clicked. Clone, New worktree and Keyboard shortcuts share one modal
+dialog style with a dimmed backdrop; Remove and Quit ask with MyGo's alert,
+where Enter is Cancel. Errors stay in a banner under the top bar until
+dismissed. A title bar button cycles the appearance System → Light → Dark
+(default System); the palette offers each one too. The top bar's **Commands**
+button opens the palette. Kizuna follows the shared UI/UX baseline of
+`go-mygo-starter` (UI-001..016): MyGo's `command.Palette`, one command catalog
+for palette, shortcut list and native menu, the same title bar on every OS.
 
 ## Features
 
@@ -121,8 +126,8 @@ hides the sidebar, **Cmd/Ctrl+F** goes to the worktree filter when it is shown,
 or a commit message is typed but not committed.
 
 Recent repositories are stored in `kizuna/recent.json` under `os.UserConfigDir()`
-(`~/Library/Application Support` on macOS); the appearance choice is stored beside
-it in `kizuna/settings.json`.
+(`~/Library/Application Support` on macOS); the appearance choice and whether the sidebar is
+hidden are stored beside it in `kizuna/settings.json`.
 
 ## Build
 

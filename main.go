@@ -4,7 +4,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -40,47 +39,53 @@ func (a *app) installMenu() {
 	item := func(label, key string, fn func()) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: key, Click: func(*mygo.MenuItem, *mygo.Window) { a.host.Update(fn) }}
 	}
-	// Menu items run the catalog's commands, guards included.
-	cmd := func(label, key, id string) *mygo.MenuItem {
-		return item(label, key, func() { a.execute(id) })
+	// Menu items run the catalog's commands, guards included; keyed ones
+	// take their accelerator from the catalog too (UI-004).
+	cmd := func(label, id string, keyed bool) *mygo.MenuItem {
+		m := item(label, "", func() { a.execute(id) })
+		if keyed {
+			m.Accelerator = a.accelerator(id)
+		}
+		return m
 	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: "File", Submenu: []*mygo.MenuItem{
-			cmd("Add Repository…", "CmdOrCtrl+O", "add"),
-			cmd("Clone Repository…", "", "clone"),
-			cmd("New Worktree…", "CmdOrCtrl+N", "create"),
-			cmd("Refresh", "CmdOrCtrl+R", "refresh"),
+			cmd("Add Repository…", "add", true),
+			cmd("Clone Repository…", "clone", false),
+			cmd("New Worktree…", "create", true),
+			cmd("Refresh", "refresh", true),
 			item("Close", "CmdOrCtrl+W", a.closeInner),
 		}},
 		{Label: "Repository", Submenu: []*mygo.MenuItem{
-			cmd("Commit Selected Files", "", "commit"),
+			cmd("Commit Selected Files", "commit", false),
 			{Type: mygo.MenuItemSeparator},
-			cmd("Fetch", "CmdOrCtrl+Shift+T", "fetch"),
-			cmd("Pull", "CmdOrCtrl+Shift+P", "pull"),
-			cmd("Push", "CmdOrCtrl+P", "push"),
+			cmd("Fetch", "fetch", true),
+			cmd("Pull", "pull", true),
+			cmd("Push", "push", true),
 			{Type: mygo.MenuItemSeparator},
-			cmd("Show Changes", "", "changes"),
-			cmd("Show History", "", "history"),
-			cmd("Manage Worktrees", "", "worktrees"),
-			cmd("Copy Path", "", "copy-path"),
-			cmd("View on Remote", "", "view-remote"),
-			cmd("Open Folder", "", "folder"),
-			cmd(openLabel(a.terminalApp, "Terminal"), "", "terminal"),
-			cmd(openLabel(a.editorApp, "Editor"), "", "editor"),
+			cmd("Show Changes", "changes", false),
+			cmd("Show History", "history", false),
+			cmd("Manage Worktrees", "worktrees", false),
+			cmd("Copy Path", "copy-path", false),
+			cmd("View on Remote", "view-remote", false),
+			cmd("Open Folder", "folder", false),
+			cmd(openLabel(a.terminalApp, "Terminal"), "terminal", false),
+			cmd(openLabel(a.editorApp, "Editor"), "editor", false),
 		}},
 		{Role: mygo.RoleEditMenu},
 		// Not RoleViewMenu: its Reload would take Cmd+R from Refresh. The
-		// items without a key have theirs in the view.
+		// items without a key have theirs in the view; Commands… shows
+		// Primary+K (UI-011), and a second open is a no-op behind the palette.
 		{Label: "View", Submenu: []*mygo.MenuItem{
-			item("Commands…", "", a.openCommands),
-			cmd("Filter Worktrees", "", "find"),
-			cmd("Show or Hide Sidebar", "", "sidebar"),
+			item("Commands…", "CmdOrCtrl+K", a.openCommands),
+			cmd("Filter Worktrees", "find", false),
+			cmd("Show or Hide Sidebar", "sidebar", false),
 			{Type: mygo.MenuItemSeparator},
 			{Role: mygo.RoleToggleFullScreen},
 		}},
 		{Role: mygo.RoleWindowMenu},
-		{Label: "Help", Submenu: []*mygo.MenuItem{cmd("Keyboard Shortcuts", "CmdOrCtrl+/", "help")}},
+		{Label: "Help", Submenu: []*mygo.MenuItem{cmd("Keyboard Shortcuts", "help", true)}},
 	}))
 }
 func main() {
@@ -89,15 +94,14 @@ func main() {
 	if dir, err := os.UserConfigDir(); err == nil {
 		a.configPath = filepath.Join(dir, "kizuna", "recent.json")
 		a.recent = readRecent(a.configPath)
-		a.theme = readSettings(settingsPath(a.configPath)).Theme
+		s := readSettings(settingsPath(a.configPath))
+		a.theme, a.sidebarHidden = s.Theme, s.SidebarHidden
 	}
 	d.SetTheme(a.theme)
 	mygo.App.WhenReady(func() {
-		style := mygo.TitleBarDefault
-		if runtime.GOOS == "darwin" {
-			style = mygo.TitleBarHidden
-		}
-		d.win = mygo.NewWindow(mygo.WindowOptions{Title: "Kizuna", Width: 1180, Height: 780, MinWidth: 760, MinHeight: 520, TitleBarStyle: style, TitleBarHeight: headerHeight, TrafficLightPosition: trafficLights, Content: ui.View(a.view)})
+		// The toolbar is the title bar on every OS (UI-010, UI-014); the
+		// window keeps its size and place between launches.
+		d.win = mygo.NewWindow(mygo.WindowOptions{Title: "Kizuna", Width: 1180, Height: 780, MinWidth: 760, MinHeight: 520, TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: headerHeight, TrafficLightPosition: trafficLights, StateKey: "main", Content: ui.View(a.view)})
 		a.installMenu()
 		a.appsChanged = a.installMenu
 		a.fullScreen = d.win.ToggleFullScreen

@@ -7,6 +7,21 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+// Shared tokens (go-mygo-starter specification/ui-baseline-requirements.md,
+// UI-008). Colours stay Kizuna's own; these are sizes only.
+const (
+	radius         = 8   // buttons, inputs, rows
+	smallRadius    = 6   // icon buttons smaller than a control
+	dialogRadius   = 12  // dialogs and dropdown panels
+	controlHeight  = 32  // buttons and inputs
+	iconButtonSize = 28  //
+	fontSize       = 13  //
+	hintFontSize   = 12  //
+	dialogPad      = 20  //
+	confirmWidth   = 420 //
+	formWidth      = 520 // help, clone, new worktree, the palette
+)
+
 // Palette, after Nimbo: charcoal in dark mode, Finder-like greys in light
 // mode, one periwinkle accent. The colour variables are swapped by
 // usePalette at the start of each frame, on the UI thread.
@@ -44,7 +59,7 @@ var darkPalette = palette{
 	base: "#0e1118", panel: "#131720", surface: "#161b26", canvas: "#11151e", raised: "#202738", line: "#252c3b", softLine: "#1d2431",
 	text: "#e6eaf2", muted: "#9aa3b7", faint: "#8590a6", accent: "#8da9ff", accentHover: "#a5bcff", accentPress: "#7895e9",
 	accentText: "#101c3c", green: "#94d4ac", amber: "#e9bd7c", red: "#ed9295", addBg: "#152a24", delBg: "#301e25", hunkBg: "#1a2133",
-	backdrop: ui.RGBA(4, 6, 10, 0.68), shadow: ui.RGBA(0, 0, 0, 0.5),
+	backdrop: ui.RGBA(4, 6, 10, 0.5), shadow: ui.RGBA(0, 0, 0, 0.5),
 	accentInk: "#8da9ff", pressed: "#252c3b",
 	push: [7]string{"#94d4ac", "#a8dfbc", "#82c49b", "#0b2417", "#1b3029", "#223b32", "#94d4ac"},
 	pull: [7]string{"#e9bd7c", "#f0cb95", "#dbab66", "#2b1c05", "#322a20", "#3d3326", "#e9bd7c"},
@@ -54,7 +69,7 @@ var lightPalette = palette{
 	base: "#f3f4f7", panel: "#eceef2", surface: "#ffffff", canvas: "#ffffff", raised: "#e1e5ec", line: "#d3d8e0", softLine: "#e0e3e9",
 	text: "#1b1f2a", muted: "#566074", faint: "#5f687a", accent: "#3b63e0", accentHover: "#3158d4", accentPress: "#284bb8",
 	accentText: "#ffffff", green: "#146c43", amber: "#8a5200", red: "#b8263b", addBg: "#e5f5ec", delBg: "#fbe9ec", hunkBg: "#eaeefb",
-	backdrop: ui.RGBA(22, 26, 36, 0.36), shadow: ui.RGBA(20, 24, 34, 0.18),
+	backdrop: ui.RGBA(22, 26, 36, 0.32), shadow: ui.RGBA(20, 24, 34, 0.18),
 	accentInk: "#2c4fbf", pressed: "#d9dee6",
 	push: [7]string{"#146c43", "#125f3b", "#0f5233", "#ffffff", "#d9ebe1", "#cde4d8", "#146c43"},
 	pull: [7]string{"#8a5200", "#7a4900", "#6b4000", "#ffffff", "#f3e6d2", "#ebdabf", "#8a5200"},
@@ -112,7 +127,7 @@ func appTheme() *ui.Theme {
 	if !isDark {
 		t.Scrollbar = ui.RGBA(0, 0, 0, 0.18)
 	}
-	t.FontSize, t.Radius = 13, 8
+	t.FontSize, t.Radius = fontSize, radius
 	return &t
 }
 func icon(body string) *ui.SVG {
@@ -139,7 +154,10 @@ var (
 	icMoon     = icon(`<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>`)
 	icMonitor  = icon(`<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>`)
 	icExternal = icon(`<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>`)
-	icRemote   = icon(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>`)
+	// icSearch is the Commands button's glass (UI-013).
+	icSearch = icon(`<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>`)
+	icAlert  = icon(`<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>`)
+	icRemote = icon(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>`)
 )
 
 func caption(c *ui.Context, label string) {
@@ -176,13 +194,13 @@ func barButton(c *ui.Context, ic *ui.SVG, captionText, title, label string, widt
 
 // popoverPanel styles a dropdown panel the same way everywhere.
 func popoverPanel(p ui.Element, width float32) {
-	p.Width(width).Padding(6).Gap(2).Background(surface).Border(1, line).Radius(10).Shadow(0, 10, 28, 0, shadow).Transition(popoverEnter)
+	p.Width(width).Padding(6).Gap(2).Background(surface).Border(1, line).Radius(dialogRadius).Shadow(0, 10, 28, 0, shadow).Transition(popoverEnter)
 }
 
 // menuRow is one clickable row of a dropdown: an icon (or a check for the
 // current choice), a title and an optional muted detail line.
 func menuRow(c *ui.Context, ic *ui.SVG, title, detail, shortcut, label string, current, enabled bool, fn func()) {
-	b := ui.ButtonBase(c).FillWidth().MinHeight(34).Padding(6, 10).Gap(10).Radius(6).Justify(ui.Start).Label(label).Tooltip(detail).Disabled(!enabled).TextColor(text).Transition(hoverFade)
+	b := ui.ButtonBase(c).FillWidth().MinHeight(34).Padding(6, 10).Gap(10).Radius(radius).Justify(ui.Start).Label(label).Tooltip(detail).Disabled(!enabled).TextColor(text).Transition(hoverFade)
 	dim := faint
 	if !enabled {
 		b.Opacity(0.45)
@@ -229,7 +247,7 @@ func dialog(c *ui.Context, open *bool, width float32, keep bool, fn func()) {
 	ui.DialogBase(c, &shown, func(bd, p ui.Element) {
 		bd.Background(backdrop)
 		w, _ := c.Size()
-		p.Width(min(width, float32(w)-48)).Padding(22).Gap(14).Background(surface).Radius(12).Border(1, line).Shadow(0, 18, 48, 0, shadow)
+		p.Width(min(width, float32(w)-48)).Padding(dialogPad).Gap(14).Background(surface).Radius(dialogRadius).Border(1, line).Shadow(0, 18, 48, 0, shadow)
 		fn()
 	})
 	if !shown && !keep {
@@ -248,6 +266,17 @@ func dialogButtons(c *ui.Context, fn func()) {
 	ui.Row(c).FillWidth().Gap(8).Padding(6, 0, 0, 0).Children(func() {
 		ui.Box(c).Grow(1)
 		fn()
+	})
+}
+
+// errorBanner stays until it is dismissed (UI-006): an error is never
+// only the status bar's, which the next refresh rewrites.
+func errorBanner(c *ui.Context, message string, dismiss func()) {
+	ui.Row(c).FillWidth().Shrink(0).Gap(10).Padding(8, 14).Background(red.Alpha(0.12)).
+		BorderWidth(0, 0, 1, 0).BorderColor(softLine).AlignItems(ui.Center).Label("Error").Children(func() {
+		ui.Icon(c, icAlert).FontSize(16).TextColor(red).Shrink(0)
+		ui.Text(c, message).FontSize(12.5).TextColor(text).Wrap().Grow(1).Basis(0).MinWidth(0).Selectable()
+		ui.Button(c, "Dismiss").Height(28).Shrink(0).OnClick(dismiss)
 	})
 }
 

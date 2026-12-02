@@ -238,12 +238,11 @@ func (a *app) emptyState(c *ui.Context, w *worktree) {
 					ui.Text(c, body).FontSize(12.5).TextColor(muted).Wrap().FillWidth()
 				})
 				usable := !a.busy && !w.Prunable
-				k := primaryKey()
 				ui.Column(c).FillWidth().Background(surface).Radius(8).Border(1, line).Children(func() {
 					suggestion(c, "Open in terminal", "Build, test or run Git commands in this worktree.", openLabel(a.terminalApp, "terminal"), "", usable && !w.Bare, func() { a.openSelected(openTerminal) })
 					suggestion(c, "Open in editor", "Edit this worktree's files.", openLabel(a.editorApp, "editor"), "", usable && !w.Bare, func() { a.openSelected(openEditor) })
 					suggestion(c, "Show in file manager", w.Path, "Open folder", "", usable, func() { a.openSelected(openFolder) }, func() { a.copyPathText(c, "empty", 28) })
-					suggestion(c, "Work on another branch", "Check out a branch side by side in a new worktree.", "New worktree", k+"N", !a.busy, a.startCreate)
+					suggestion(c, "Work on another branch", "Check out a branch side by side in a new worktree.", "New worktree", ui.ShortcutText(ui.Cmd, ui.KeyN), !a.busy, a.startCreate)
 					if page := a.remotePage(); page != "" {
 						suggestionRow(c, "View in the browser", page, func() { a.viewRemoteButton(c, page, 30, true) })
 					}
@@ -314,7 +313,7 @@ func (a *app) commitCardView(c *ui.Context) {
 				ui.Text(c, "Committed").FontSize(12).FontWeight(600)
 				ui.Text(c, card.title).FontSize(11.5).TextColor(muted).SingleLine().FillWidth().Tooltip(card.title)
 			})
-			x := ui.ButtonBase(c).Size(22, 22).Radius(5).Center().Shrink(0).Label("Dismiss").Tooltip("Dismiss").TextColor(muted).Transition(hoverFade)
+			x := ui.ButtonBase(c).Size(22, 22).Radius(smallRadius).Center().Shrink(0).Label("Dismiss").Tooltip("Dismiss").TextColor(muted).Transition(hoverFade)
 			if x.Hovered() {
 				x.Background(raised).TextColor(text)
 			}
@@ -336,7 +335,7 @@ func (a *app) commitCardView(c *ui.Context) {
 		}
 		look, _ := toneOf(action)
 		c.Key("card-action")
-		b := ui.ButtonBase(c).FillWidth().Height(30).Radius(6).Gap(8).Center().Label(title).Tooltip(detail).
+		b := ui.ButtonBase(c).FillWidth().Height(controlHeight).Radius(radius).Gap(8).Center().Label(title).Tooltip(detail).
 			Disabled(!enabled).TextColor(look.ink).Background(look.bg).DimDisabled(false).Transition(hoverFade)
 		switch {
 		case !enabled && !running && a.operation != "":
@@ -355,7 +354,7 @@ func (a *app) commitCardView(c *ui.Context) {
 			}
 			ui.Text(c, label).FontSize(12.5).FontWeight(600).SingleLine()
 			if action == "push" {
-				ui.Text(c, primaryKey()+"P").FontSize(11).SingleLine().Shrink(0)
+				ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyP)).FontSize(11).SingleLine().Shrink(0)
 			}
 		})
 	})

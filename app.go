@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	cmdui "github.com/egoist/mygo/ui/command"
 )
 
 type host interface {
@@ -67,12 +68,11 @@ type app struct {
 	theme        string
 	summaryInput ui.Handle
 	searchInput  ui.Handle
-	// palette shows the command palette, choice is its selected row;
-	// choiceMoved scrolls to it once after an arrow key.
-	palette     bool
-	query       string
-	choice      int
-	choiceMoved bool
+	// palette is the command palette's state (Primary+K).
+	palette cmdui.State
+	// errorText is the error banner's: it stays until dismissed, replaced,
+	// or the user runs another Git action (UI-006).
+	errorText string
 	// sidebarHidden is Primary+B's.
 	sidebarHidden bool
 	history       historyState
@@ -106,7 +106,8 @@ type app struct {
 
 func newApp(h host) *app {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &app{host: h, ctx: ctx, cancel: cancel, checked: make(map[string]bool), repoIdentities: make(map[string]string), message: "Open a repository to get started", theme: themeSystem, syncRemote: syncRemote}
+	return &app{host: h, ctx: ctx, cancel: cancel, checked: make(map[string]bool), repoIdentities: make(map[string]string), message: "Open a repository to get started", theme: themeSystem, syncRemote: syncRemote,
+		palette: cmdui.State{Label: "Search commands", Placeholder: "Search commands", EmptyText: "No matching commands", Width: formWidth}}
 }
 func (a *app) current() *worktree {
 	if a.repo != nil {
@@ -122,6 +123,7 @@ func (a *app) report(err error) {
 	if err != nil {
 		a.message = err.Error()
 		a.errorMessage = true
+		a.errorText = a.message
 	}
 }
 
@@ -265,15 +267,28 @@ func (a *app) selectTree(path string) {
 }
 
 // cycleTheme steps System → Light → Dark and remembers the choice.
-func (a *app) cycleTheme() {
-	a.theme = nextTheme(a.theme)
+func (a *app) cycleTheme() { a.setTheme(nextTheme(a.theme)) }
+
+// setTheme applies an appearance to the view and the native menus and
+// dialogs, and keeps it for the next launch (UI-002).
+func (a *app) setTheme(mode string) {
+	a.theme = mode
 	a.host.SetTheme(a.theme)
-	path, s := settingsPath(a.configPath), settings{Theme: a.theme}
-	go func() {
-		if err := writeSettings(path, s); err != nil {
-			a.host.Update(func() { a.report(fmt.Errorf("Could not save appearance: %w", err)) })
-		}
-	}()
+	a.saveSettings()
+}
+
+// toggleSidebar is Primary+B's; the choice survives a restart (UI-012).
+func (a *app) toggleSidebar() {
+	a.sidebarHidden = !a.sidebarHidden
+	a.saveSettings()
+}
+
+// saveSettings writes a few bytes, so it runs on the UI thread, in order.
+func (a *app) saveSettings() {
+	s := settings{Theme: a.theme, SidebarHidden: a.sidebarHidden}
+	if err := writeSettings(settingsPath(a.configPath), s); err != nil {
+		a.report(fmt.Errorf("Could not save settings: %w", err))
+	}
 }
 
 // showChanges and showWorktrees switch the sidebar tab.
@@ -328,6 +343,7 @@ func (a *app) mutate(action string) {
 func (a *app) runMutation(label, selected string, fn func() error) {
 	a.busy = true
 	a.operation = label
+	a.errorText = ""
 	a.message = label
 	a.errorMessage = false
 	repo := a.repo.Path
@@ -489,6 +505,7 @@ func (a *app) runGitAction(label string, clearCommit bool, fn func() error, done
 	}
 	a.busy = true
 	a.operation = label
+	a.errorText = ""
 	a.message = label
 	a.errorMessage = false
 	repo := a.repo.Path
@@ -520,7 +537,7 @@ func (a *app) runGitAction(label string, clearCommit bool, fn func() error, done
 func (a *app) commitSelected() {
 	if ok, reason := a.commitBlock(); !ok {
 		if reason != "" {
-			a.message, a.errorMessage = reason, true
+			a.message, a.errorMessage, a.errorText = reason, true, reason
 			if strings.TrimSpace(a.summary) == "" {
 				a.summaryInput.Focus()
 			}
@@ -616,6 +633,7 @@ func (a *app) cloneRepository() {
 	a.errorMessage = false
 	a.message = "Cloning repository…"
 	a.operation = a.message
+	a.errorText = ""
 	a.cloneRun++
 	run := a.cloneRun
 	a.cloneStage, a.clonePercent, a.cloneErr = "Connecting…", -1, ""

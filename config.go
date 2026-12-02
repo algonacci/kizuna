@@ -25,7 +25,8 @@ func writeRecent(path string, recent []string) error {
 // settings are preferences kept apart from recent.json, whose format (a
 // bare list of paths) stays as it is.
 type settings struct {
-	Theme string `json:"theme,omitempty"`
+	Theme         string `json:"theme,omitempty"`
+	SidebarHidden bool   `json:"sidebarHidden,omitempty"`
 }
 
 func settingsPath(recentPath string) string {

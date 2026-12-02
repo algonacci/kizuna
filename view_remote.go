@@ -104,11 +104,11 @@ func (a *app) viewRemote() {
 func (a *app) viewRemoteButton(c *ui.Context, page string, height float32, bordered bool) {
 	label := viewRemoteLabel(page)
 	c.Key("view-remote")
-	b := ui.ButtonBase(c).Height(height).Padding(0, 7).Shrink(0).Radius(5).Gap(5).Center().
+	b := ui.ButtonBase(c).Height(height).Padding(0, 7).Shrink(0).Radius(smallRadius).Gap(5).Center().
 		Label(label).Tooltip(page).TextColor(muted).Transition(hoverFade)
 	size, weight := float32(11), 500
 	if bordered {
-		b.Padding(0, 12).Radius(8).Gap(7).Border(1, line).TextColor(text)
+		b.Padding(0, 12).Radius(radius).Gap(7).Border(1, line).TextColor(text)
 		size, weight = 13, 400
 	}
 	if b.Hovered() {

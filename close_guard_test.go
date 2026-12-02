@@ -14,6 +14,9 @@ func closeFixture(t *testing.T) (*app, *fakeHost, *ui.Tester) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	for _, v := range []string{"USERPROFILE", "APPDATA", "LOCALAPPDATA"} {
+		t.Setenv(v, home)
+	}
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	a, h := appFixture(t)
 	h.folder = repoFixture(t)
@@ -65,7 +68,10 @@ func TestCloseFormsFirst(t *testing.T) {
 	click(t, tt, "Worktrees")
 	a.removing = true // Remove… is offered only for linked worktrees
 	tt.Frame()
-	pressW(tt)
+	// The prompt is MyGo's alert, which holds the view's keys; Primary+W
+	// reaches closeInner through File > Close's accelerator.
+	a.closeInner()
+	tt.Frame()
 	if a.removing || h.quit || !a.managing {
 		t.Fatalf("remove prompt: removing %v, quit %v", a.removing, h.quit)
 	}

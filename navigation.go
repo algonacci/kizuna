@@ -3,17 +3,17 @@ package main
 import "github.com/egoist/mygo/ui"
 
 func (a *app) navigationHelp(c *ui.Context) {
-	dialog(c, &a.keyboardHelp, 440, false, func() {
+	dialog(c, &a.keyboardHelp, formWidth, false, func() {
 		dialogTitle(c, "Keyboard shortcuts", "")
-		k := primaryKey()
-		rows := [][2]string{{k + "K", "Commands"}}
+		// Key names from ui.ShortcutText, as the palette and menus show them (UI-004, UI-013).
+		rows := [][2]string{{ui.ShortcutText(ui.Cmd, ui.KeyK), "Commands"}}
 		for _, cmd := range a.commands() {
-			if cmd.hint != "" && cmd.id != "close" {
-				rows = append(rows, [2]string{cmd.hint, cmd.label})
+			if cmd.key != 0 && cmd.id != "close" {
+				rows = append(rows, [2]string{cmd.hint(), cmd.label})
 			}
 		}
 		rows = append(rows,
-			[2]string{k + "W", "Close the open dialog, else quit Kizuna"},
+			[2]string{ui.ShortcutText(ui.Cmd, ui.KeyW), "Close the open dialog, else quit Kizuna"},
 			[2]string{"Tab / Shift+Tab", "Move focus"},
 			[2]string{"Esc", "Close a dialog or dropdown"})
 		_, height := c.Size()

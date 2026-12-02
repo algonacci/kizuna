@@ -194,11 +194,9 @@ func TestViewRemoteVisibility(t *testing.T) {
 					t.Errorf("remote %q: %q is shown", remote, text)
 				}
 			}
-			a.query = "view on remote"
-			if len(a.matchingCommands()) != 0 {
+			if enabledCommand(a, "view-remote") {
 				t.Errorf("remote %q: the palette offers it", remote)
 			}
-			a.query = ""
 		}
 	}
 }
