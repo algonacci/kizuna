@@ -78,10 +78,12 @@ func writeJSON(path string, value any) error {
 	return os.Rename(f.Name(), path)
 }
 
+const maxRecentRepos = 50
+
 func remember(recent []string, path string) []string {
 	result := []string{path}
 	for _, p := range recent {
-		if p != path && len(result) < 10 {
+		if p != path && len(result) < maxRecentRepos {
 			result = append(result, p)
 		}
 	}

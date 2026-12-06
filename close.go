@@ -24,7 +24,7 @@ func (a *app) closeInner() {
 			a.creating = false
 		}
 	case a.repoMenu || a.treeMenu:
-		a.repoMenu, a.treeMenu = false, false
+		a.closeMenus()
 	case a.removing && a.managing:
 		if !a.busy {
 			a.removing = false

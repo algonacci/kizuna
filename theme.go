@@ -158,6 +158,7 @@ var (
 	icSearch = icon(`<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>`)
 	icAlert  = icon(`<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>`)
 	icRemote = icon(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>`)
+	icPR     = icon(`<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M13 6h3a2 2 0 0 1 2 2v7.5M15 4l-2 2 2 2"/>`)
 )
 
 func caption(c *ui.Context, label string) {
@@ -200,16 +201,22 @@ func popoverPanel(p ui.Element, width float32) {
 // menuRow is one clickable row of a dropdown: an icon (or a check for the
 // current choice), a title and an optional muted detail line.
 func menuRow(c *ui.Context, ic *ui.SVG, title, detail, shortcut, label string, current, enabled bool, fn func()) {
+	menuRowOption(c, ic, nil, title, detail, shortcut, label, current, false, enabled, muted, fn)
+}
+
+// menuRowOption adds optional keyboard highlight, icon tint and trailing icon
+// for searchable dropdowns and pull request links.
+func menuRowOption(c *ui.Context, ic, trailing *ui.SVG, title, detail, shortcut, label string, current, highlighted, enabled bool, iconColor ui.Color, fn func()) {
 	b := ui.ButtonBase(c).FillWidth().MinHeight(34).Padding(6, 10).Gap(10).Radius(radius).Justify(ui.Start).Label(label).Tooltip(detail).Disabled(!enabled).TextColor(text).Transition(hoverFade)
 	dim := faint
 	if !enabled {
 		b.Opacity(0.45)
-	} else if b.Hovered() {
+	} else if b.Hovered() || highlighted {
 		b.Background(raised)
 		dim = muted
 	}
 	b.OnClick(fn).Children(func() {
-		color := muted
+		color := iconColor
 		if current {
 			ic, color = icCheck, accentInk
 		}
@@ -229,6 +236,9 @@ func menuRow(c *ui.Context, ic *ui.SVG, title, detail, shortcut, label string, c
 		})
 		if shortcut != "" {
 			ui.Text(c, shortcut).FontSize(11).TextColor(dim).Shrink(0)
+		}
+		if trailing != nil {
+			ui.Icon(c, trailing).FontSize(12).TextColor(dim).Shrink(0)
 		}
 	})
 }

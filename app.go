@@ -64,6 +64,17 @@ type app struct {
 	confirmQuit, allowClose bool
 	// repoMenu and treeMenu open the top bar's two dropdowns.
 	repoMenu, treeMenu bool
+	repoMenuWasOpen    bool
+	treeMenuWasOpen    bool
+	repoQuery          string
+	repoIndex          int
+	repoScroll         ui.ScrollState
+	treeQuery          string
+	treeIndex          int
+	treeTab            int // 0 = branches/worktrees, 1 = pull requests
+	treeScroll         ui.ScrollState
+	prs                prState
+	fetchPRs           func(ctx context.Context, dir string) ([]pullRequest, error)
 	// theme is the appearance mode: system, light or dark.
 	theme        string
 	summaryInput ui.Handle
@@ -106,7 +117,7 @@ type app struct {
 
 func newApp(h host) *app {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &app{host: h, ctx: ctx, cancel: cancel, checked: make(map[string]bool), repoIdentities: make(map[string]string), message: "Open a repository to get started", theme: themeSystem, syncRemote: syncRemote,
+	return &app{host: h, ctx: ctx, cancel: cancel, checked: make(map[string]bool), repoIdentities: make(map[string]string), message: "Open a repository to get started", theme: themeSystem, syncRemote: syncRemote, fetchPRs: loadGitHubPRs,
 		palette: cmdui.State{Label: "Search commands", Placeholder: "Search commands", EmptyText: "No matching commands", Width: formWidth}}
 }
 func (a *app) current() *worktree {
@@ -189,6 +200,11 @@ func (a *app) load(path string, reason int) {
 			}
 			same := a.repo != nil && a.repo.Path == r.Path
 			a.setRepo(r)
+			if !same {
+				a.prs = prState{}
+			} else if a.prs.loaded {
+				a.loadPullRequests(true)
+			}
 			a.repoIdentities[r.Path] = r.identity("origin")
 			a.recent = recent
 			if !same || a.current() == nil {

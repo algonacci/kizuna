@@ -32,6 +32,8 @@ func (a *app) commands() []command {
 	usable := idle && w != nil && !w.Prunable
 	fsMods, fsKey := fullScreenKey()
 	return []command{
+		{"switch-repo", "Switch repository", ui.Cmd, ui.KeyT, repo, a.openRepoMenu},
+		{"switch-branch", "Switch branch or worktree", ui.Cmd | ui.Shift, ui.KeyB, repo, a.openTreeMenu},
 		{"add", "Add repository", ui.Cmd, ui.KeyO, idle, a.pickRepository},
 		{"clone", "Clone repository", 0, 0, idle, a.startClone},
 		{"create", "New worktree", ui.Cmd, ui.KeyN, idle && repo, a.startCreate},
