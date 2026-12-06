@@ -24,12 +24,13 @@ type worktree struct {
 	Remote                                      string
 }
 type repository struct {
-	Path       string
-	Trees      []worktree
-	Branches   []string
-	Remotes    []string
-	RemoteURLs map[string]string
-	Fetched    time.Time // the last fetch of any worktree, zero for never
+	Path           string
+	Trees          []worktree
+	Branches       []string
+	RemoteBranches []string
+	Remotes        []string
+	RemoteURLs     map[string]string
+	Fetched        time.Time // the last fetch of any worktree, zero for never
 }
 
 // Arguments are always passed directly to Git; paths and refs never enter a shell.
@@ -148,6 +149,13 @@ func loadRepository(ctx context.Context, path string) (*repository, error) {
 			r.Branches = append(r.Branches, ref)
 		}
 	}
+	if remoteRefs, e := git(ctx, r.Path, "for-each-ref", "--format=%(refname:short)", "refs/remotes/"); e == nil {
+		for _, ref := range strings.Split(strings.TrimSpace(remoteRefs), "\n") {
+			if ref != "" && !strings.HasSuffix(ref, "/HEAD") && strings.Contains(ref, "/") {
+				r.RemoteBranches = append(r.RemoteBranches, ref)
+			}
+		}
+	}
 	for i := range r.Trees {
 		w := &r.Trees[i]
 		if w.Bare || w.Prunable {
@@ -253,4 +261,19 @@ func changeWorktree(ctx context.Context, repo, path, action string) error {
 		return err
 	}
 	return fmt.Errorf("Worktree no longer exists; refresh the repository")
+}
+
+// switchBranch checks out a local branch or tracks a remote branch in dir.
+func switchBranch(ctx context.Context, dir, branch string, remote bool) error {
+	branch = strings.TrimSpace(branch)
+	if branch == "" || strings.HasPrefix(branch, "-") {
+		return fmt.Errorf("Invalid branch name")
+	}
+	args := []string{"switch"}
+	if remote {
+		args = append(args, "--track")
+	}
+	args = append(args, "--", branch)
+	_, err := git(ctx, dir, args...)
+	return err
 }

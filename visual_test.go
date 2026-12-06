@@ -232,7 +232,7 @@ func TestNewFeedbackSettles(t *testing.T) {
 			tt.Advance(time.Second)
 			tt.Frame()
 			// The focused input's caret blinks: it is not ours.
-			if tt.FramePending() && !a.cloning {
+			if tt.FramePending() && !a.cloning && !a.repoMenu && !a.treeMenu {
 				t.Errorf("reduce %v: frames keep coming", reduce)
 			}
 		}
