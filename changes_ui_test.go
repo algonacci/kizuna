@@ -133,7 +133,8 @@ func TestCloneAndRemoteActionsUI(t *testing.T) {
 	click(t, tt, "Clone repository")
 	a.cloneURL = remote
 	a.clonePath = filepath.Join(t.TempDir(), "cloned")
-	click(t, tt, "Clone and open")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter) // the URL field has focus: Enter clones
 	await(t, a, h)
 	if a.repo == nil || a.cloning || a.errorMessage {
 		t.Fatal("clone UI", a.message)

@@ -117,11 +117,25 @@ func (a *app) diffView(c *ui.Context) {
 		a.emptyState(c, w)
 		return
 	}
-	renderDiff(c, "diff:"+a.selected+":"+a.file, a.file, a.diff, a.diffLoading)
+	renderDiff(c, "diff:"+a.selected+":"+a.file, a.file, a.diff, a.diffLoading, func() {
+		path := filepath.Join(w.Path, filepath.FromSlash(a.file))
+		enabled := !a.busy && !w.Prunable && !a.fileGone(w, a.file)
+		a.openButton(c, "diff-open", "file", path, enabled, func() { a.openAt(openEditor, path) })
+	})
+}
+
+// fileGone says the changed file was deleted, so there is nothing to open.
+func (a *app) fileGone(w *worktree, file string) bool {
+	for _, ch := range w.Changes {
+		if ch.Path == file {
+			return strings.Contains(ch.Code, "D")
+		}
+	}
+	return false
 }
 
 // renderDiff shows one file's unified diff; key keeps its scroll its own.
-func renderDiff(c *ui.Context, key, file, diff string, loading bool) {
+func renderDiff(c *ui.Context, key, file, diff string, loading bool, actions func()) {
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).FillWidth().Height(36).Shrink(0).Padding(0, 16).Gap(10).Background(panel).BorderWidth(0, 0, 1, 0).BorderColor(softLine).Children(func() {
 			c.Key("title:" + key)
@@ -137,6 +151,9 @@ func renderDiff(c *ui.Context, key, file, diff string, loading bool) {
 			}
 			ui.Text(c, fmt.Sprintf("+%d", added)).Font("monospace").FontSize(11).TextColor(green)
 			ui.Text(c, fmt.Sprintf("−%d", removed)).Font("monospace").FontSize(11).TextColor(red)
+			if actions != nil {
+				actions()
+			}
 		})
 		c.Key(key)
 		ui.Scroll(c).Grow(1).MinHeight(0).FillWidth().Children(func() {
@@ -279,12 +296,12 @@ func (a *app) cloneView(c *ui.Context) {
 	dialogTitle(c, "Clone repository", "Uses your existing Git credentials and SSH agent.")
 	ui.Column(c).FillWidth().Gap(6).Children(func() {
 		ui.Text(c, "Repository URL").FontSize(11.5).TextColor(muted)
-		ui.TextInput(c, &a.cloneURL).Label("Input: REPOSITORY URL").Placeholder("https://github.com/owner/repo.git").FillWidth().AutoFocus().Disabled(a.busy).OnChange(func() { a.cloneErr = ""; a.updateClonePath() })
+		ui.TextInput(c, &a.cloneURL).Label("Input: REPOSITORY URL").Placeholder("https://github.com/owner/repo.git").FillWidth().AutoFocus().Disabled(a.busy).OnChange(func() { a.cloneErr = ""; a.updateClonePath() }).OnSubmit(a.submitClone)
 	})
 	ui.Column(c).FillWidth().Gap(6).Children(func() {
 		ui.Text(c, "Local path").FontSize(11.5).TextColor(muted)
 		ui.Row(c).FillWidth().Gap(8).Children(func() {
-			ui.TextInput(c, &a.clonePath).Label("Input: CLONE DESTINATION").Placeholder("Paste a URL to fill this in").Grow(1).Basis(0).MinWidth(0).Disabled(a.busy)
+			ui.TextInput(c, &a.clonePath).Label("Input: CLONE DESTINATION").Placeholder("Paste a URL to fill this in").Grow(1).Basis(0).MinWidth(0).Disabled(a.busy).OnSubmit(a.submitClone)
 			ui.Button(c, "Choose…").Label("Choose clone folder").Tooltip("Choose the parent folder; the repository name is added automatically").Shrink(0).Disabled(a.busy).OnClick(a.chooseCloneFolder)
 		})
 		ui.Text(c, "Parent folder: "+a.cloneParent).FontSize(11).TextColor(faint).SingleLine().FillWidth().Tooltip(a.cloneParent)
@@ -294,6 +311,14 @@ func (a *app) cloneView(c *ui.Context) {
 		ui.Button(c, "Cancel").Disabled(a.busy).OnClick(func() { a.cloning = false })
 		ui.PrimaryButton(c, "Clone and open").Disabled(a.busy || a.cloneURL == "" || a.clonePath == "").OnClick(a.cloneRepository)
 	})
+}
+
+// submitClone is Enter in the clone dialog: it clones once both fields
+// are filled, like Clone and open.
+func (a *app) submitClone() {
+	if strings.TrimSpace(a.cloneURL) != "" && a.clonePath != "" {
+		a.cloneRepository()
+	}
 }
 
 // commitCardView follows a commit made here with the toolbar's remote

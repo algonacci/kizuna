@@ -181,6 +181,14 @@ func TestContextMenusActOnWhatWasClicked(t *testing.T) {
 	if got := <-h.opened; got != "editor:"+file {
 		t.Errorf("opened %q", got)
 	}
+	click(t, tt, "Open file in Recode") // the diff header's
+	if got := <-h.opened; got != "editor:"+filepath.Join(dir, "a.txt") {
+		t.Errorf("diff opened %q", got)
+	}
+	click(t, tt, "Open worktree in Recode") // the status bar's
+	if got := <-h.opened; got != "editor:"+dir {
+		t.Errorf("status bar opened %q", got)
+	}
 	rightClick(t, tt, row, "Show in file manager")
 	if got := <-h.opened; got != "reveal:"+file {
 		t.Errorf("revealed %q", got)
@@ -194,6 +202,11 @@ func TestContextMenusActOnWhatWasClicked(t *testing.T) {
 		t.Error("a deleted file can be opened")
 	}
 	tt.CloseMenu()
+	a.selectFile("hello.txt")
+	tt.Frame()
+	if b, ok := tt.Access("Open file in Recode"); !ok || !b.Disabled {
+		t.Error("a deleted file can be opened from the diff")
+	}
 
 	a.showWorktrees()
 	rightClick(t, tt, "Worktree: "+other, "Copy path")

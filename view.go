@@ -92,13 +92,16 @@ func (a *app) statusBar(c *ui.Context) {
 		page := a.remotePage()
 		if w := a.current(); w != nil {
 			pathWidth := float32(360)
+			// Several buttons in a small window: the message keeps its room.
+			reserve := float32(540)
 			if page != "" {
-				// Two buttons in a small window: the message keeps its room.
-				width, _ := c.Size()
-				pathWidth = min(pathWidth, float32(width)-540)
+				reserve = 680
 			}
+			width, _ := c.Size()
+			pathWidth = min(pathWidth, float32(width)-reserve)
 			ui.Text(c, w.Path).FontSize(11).TextColor(faint).SingleLine().MaxWidth(pathWidth).Shrink(1).MinWidth(0).Tooltip(w.Path)
 			a.copyPathText(c, "status", 20)
+			a.openButton(c, "status-open", "worktree", w.Path, !a.busy && !w.Prunable && !w.Bare, func() { a.openSelected(openEditor) })
 		}
 		if page != "" {
 			a.viewRemoteButton(c, page, 20, false)
@@ -129,6 +132,24 @@ func (a *app) copyPathText(c *ui.Context, id string, height float32) {
 		}
 		ui.Icon(c, ic).FontSize(12).Shrink(0)
 		ui.Text(c, word).FontSize(11).FontWeight(500).SingleLine()
+	})
+}
+
+// openButton opens path in another app; it looks like Copy path. what
+// names the thing opened for screen readers, as the word alone is shared.
+func (a *app) openButton(c *ui.Context, key, what, path string, enabled bool, open func()) {
+	label := openLabel(a.editorApp, "editor")
+	c.Key(key)
+	b := ui.ButtonBase(c).Height(20).Padding(0, 7).Shrink(0).Radius(smallRadius).Gap(5).Center().
+		Label(strings.Replace(label, "Open", "Open "+what, 1)).Tooltip(path).Disabled(!enabled).TextColor(muted).Transition(hoverFade)
+	if !enabled {
+		b.TextColor(faint)
+	} else if b.Hovered() {
+		b.Background(raised).TextColor(text)
+	}
+	pressable(c, b).OnClick(open).Children(func() {
+		ui.Icon(c, icCode).FontSize(12).Shrink(0)
+		ui.Text(c, label).FontSize(11).FontWeight(500).SingleLine()
 	})
 }
 

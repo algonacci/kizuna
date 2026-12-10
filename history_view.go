@@ -304,7 +304,7 @@ func (a *app) historyView(c *ui.Context) {
 			})
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Children(func() {
 				if h.file != "" {
-					renderDiff(c, "history:"+h.selected+":"+h.file, h.file, h.diff, h.diffLoading)
+					renderDiff(c, "history:"+h.selected+":"+h.file, h.file, h.diff, h.diffLoading, nil)
 				}
 			})
 		})
