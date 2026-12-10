@@ -36,6 +36,7 @@ for palette, shortcut list and native menu, the same title bar on every OS.
   clone HTTPS/SSH URLs into a new directory.
   Clone defaults to `~/Documents/GitHub/<repository-name>` from the URL; **Choose…**
   selects a different parent folder. The complete destination remains editable.
+  Enter in either field clones, once both are filled.
 - Changes-first workspace: check files on the left, review their unified diff in
   the main pane, and enter a commit summary/description below the file list.
 - Commit the full current contents of selected files while preserving unrelated
@@ -48,6 +49,8 @@ for palette, shortcut list and native menu, the same title bar on every OS.
   those not pushed to the upstream, and each commit's message, files and diff.
   Merges compare with their first parent. Reading history never touches the
   index or the working directory.
+- The diff header opens the shown file in the editor ("Open in Recode"), and the
+  status bar opens the worktree there; a deleted file has nothing to open.
 - Right-click a changed file (copy its path or relative path, open it in the
   editor, show it in the file manager), a commit (copy its SHA) or a worktree.
 - Buttons and menus name the app they open, as in "Open in Tomori"; the fetch
