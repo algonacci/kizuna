@@ -281,9 +281,9 @@ func ensureRowVisible(scroll *ui.ScrollState, index int, rowHeight, viewHeight f
 	}
 }
 
-func (a *app) filteredRecent() []string {
+func (a *app) filteredRepositories() []string {
 	var out []string
-	for _, path := range a.recent {
+	for _, path := range a.repositoryPaths() {
 		if matchesQuery(a.repoQuery, a.repositoryName(path), path) {
 			out = append(out, path)
 		}
@@ -376,7 +376,7 @@ func (a *app) repositoryButton(c *ui.Context, width float32) {
 		_, winHeight := c.Size()
 		listHeight := min(float32(300), max(float32(120), float32(winHeight)-260))
 
-		filtered := a.filteredRecent()
+		filtered := a.filteredRepositories()
 		a.repoIndex = clampIndex(a.repoIndex, len(filtered))
 
 		ui.Column(c).FillWidth().Padding(4, 4, 4, 4).Children(func() {

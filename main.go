@@ -1,9 +1,9 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
-	"path/filepath"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -89,11 +89,15 @@ func (a *app) installMenu() {
 	}))
 }
 func main() {
+	if handled, code := runCLI(context.Background(), os.Args[1:], os.Stdout, os.Stderr, recentConfigPath); handled {
+		os.Exit(code)
+	}
 	d := &desktop{}
 	a := newApp(d)
-	if dir, err := os.UserConfigDir(); err == nil {
-		a.configPath = filepath.Join(dir, "kizuna", "recent.json")
+	if path, err := recentConfigPath(); err == nil {
+		a.configPath = path
 		a.recent = readRecent(a.configPath)
+		a.registered, _ = readPaths(registeredPath(a.configPath))
 		s := readSettings(settingsPath(a.configPath))
 		a.theme, a.sidebarHidden = s.Theme, s.SidebarHidden
 	}
@@ -119,8 +123,8 @@ func main() {
 		d.win.OnFocus(func() { d.Update(a.refresh) })
 		if len(os.Args) > 1 {
 			a.openRepository(os.Args[1])
-		} else if len(a.recent) > 0 {
-			a.openRepository(a.recent[0])
+		} else if paths := a.repositoryPaths(); len(paths) > 0 {
+			a.openRepository(paths[0])
 		}
 	})
 	err := mygo.App.Run()

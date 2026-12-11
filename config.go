@@ -2,20 +2,40 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 )
 
-func readRecent(path string) []string {
-	data, err := os.ReadFile(path)
+func recentConfigPath() (string, error) {
+	dir, err := os.UserConfigDir()
 	if err != nil {
-		return nil
+		return "", err
 	}
-	var recent []string
-	if json.Unmarshal(data, &recent) != nil {
-		return nil
-	}
+	return filepath.Join(dir, "kizuna", "recent.json"), nil
+}
+
+func readRecent(path string) []string {
+	recent, _ := readPaths(path)
 	return recent
+}
+
+func readPaths(path string) ([]string, error) {
+	if path == "" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	if err := json.Unmarshal(data, &paths); err != nil {
+		return nil, err
+	}
+	return paths, nil
 }
 
 func writeRecent(path string, recent []string) error {
