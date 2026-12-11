@@ -70,7 +70,8 @@ for palette, shortcut list and native menu, the same title bar on every OS.
   Antigravity, Windsurf, Zed and Sublime Text. On Linux a `recode` found only
   on PATH is not used: it can be GNU recode, the charset converter.
 - Lock/unlock linked worktrees and remove them while retaining their branches.
-- Remember the last ten repositories; restore the latest on launch.
+- Remember the last 50 repositories opened and restore the latest on launch.
+  Repositories registered through the CLI stay available in the repository picker.
 - Refresh manually or when the window regains focus.
 - Light and dark appearance following the system, or chosen in the title bar.
 
@@ -131,6 +132,38 @@ or a commit message is typed but not committed.
 Recent repositories are stored in `kizuna/recent.json` under `os.UserConfigDir()`
 (`~/Library/Application Support` on macOS); the appearance choice and whether the sidebar is
 hidden are stored beside it in `kizuna/settings.json`.
+
+### Register cloned repositories from the CLI
+
+Build a terminal executable with `go build -o build/kizuna .` on macOS or Linux,
+or `go build -o build/kizuna.exe .` on Windows. The examples assume the executable
+is on your `PATH`. You can also run the same commands with `go run .` in place of
+`kizuna` from this project.
+
+```sh
+# After cloning an organization's repos into one folder
+kizuna repo add --json --scan "$HOME/Projects/my-org"
+
+# Or register specific checkouts from anywhere
+kizuna repo add --json "/path/to/repo one" "/path/to/repo two"
+kizuna repo list --json
+```
+
+`--scan` checks direct child folders for Git repositories. It skips ordinary
+folders. Registration only reads local Git metadata and runs without a window.
+The repositories appear under **Current repository** on launch, when the window
+regains focus, or after **Cmd/Ctrl+R**. The app keeps CLI registrations in
+`kizuna/registered.json` alongside the recent list.
+
+Put options before paths. With `--json`, `add` writes a `results` array in input
+order (folder name order for scanned paths). Each entry includes `input`,
+`status` (`added`, `already_registered`, or `error`), and either `git_dir`
+(the absolute path to shared Git metadata) or `error`. Valid entries are saved
+even when another input fails. `list` writes a `repositories` array of absolute
+Git directory paths. Command-level failures such as an unreadable scan directory
+appear as a top-level `error`. The executable exits with `0` for success,
+including a repeated add or an empty scan, `1` for input or storage errors, and
+`2` for invalid command usage.
 
 ## Build
 

@@ -39,6 +39,7 @@ type app struct {
 	cancel                     context.CancelFunc
 	repo                       *repository
 	recent                     []string
+	registered                 []string
 	configPath                 string
 	selected, search, message  string
 	busy                       bool
@@ -183,6 +184,7 @@ func (a *app) load(path string, reason int) {
 	go func() {
 		r, err := loadRepository(a.ctx, path)
 		terminal, editor := a.host.AppNames()
+		registered, registryErr := readPaths(registeredPath(config))
 		var saveErr error
 		if err == nil {
 			recent = remember(recent, r.Path)
@@ -194,7 +196,11 @@ func (a *app) load(path string, reason int) {
 			if reason == loadCloned {
 				a.endClone()
 			}
+			if registryErr == nil {
+				a.registered = registered
+			}
 			if err != nil {
+				a.loadRepositoryIdentities()
 				a.report(err)
 				return
 			}
@@ -217,7 +223,7 @@ func (a *app) load(path string, reason int) {
 			a.errorMessage = false
 			a.report(saveErr)
 			a.syncChanges(!same)
-			a.loadRecentIdentities()
+			a.loadRepositoryIdentities()
 			if reason == loadCloned || reason == loadOpened && fetchDue(r.Fetched, time.Now()) {
 				a.startAutoFetch()
 			}
@@ -225,9 +231,13 @@ func (a *app) load(path string, reason int) {
 	}()
 }
 
-func (a *app) loadRecentIdentities() {
+func (a *app) repositoryPaths() []string {
+	return mergeRepositoryPaths(a.recent, a.registered)
+}
+
+func (a *app) loadRepositoryIdentities() {
 	var missing []string
-	for _, path := range a.recent {
+	for _, path := range a.repositoryPaths() {
 		if a.repoIdentities[path] == "" {
 			missing = append(missing, path)
 		}
@@ -265,8 +275,24 @@ func (a *app) loadRecentIdentities() {
 	}()
 }
 func (a *app) refresh() {
-	if a.repo != nil && !a.creating && !a.removing && !a.cloning {
+	if a.busy || a.creating || a.removing || a.cloning {
+		return
+	}
+	if a.repo != nil {
 		a.load(a.repo.Path, loadRefresh)
+		return
+	}
+	if a.configPath != "" {
+		path := registeredPath(a.configPath)
+		go func() {
+			registered, err := readPaths(path)
+			a.host.Update(func() {
+				if err == nil && a.repo == nil && !a.busy {
+					a.registered = registered
+					a.loadRepositoryIdentities()
+				}
+			})
+		}()
 	}
 }
 func (a *app) selectTree(path string) {

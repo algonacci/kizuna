@@ -344,14 +344,11 @@ func (a *app) welcome(c *ui.Context) {
 					ui.PrimaryButton(c, "Add repository").Disabled(a.busy).OnClick(a.pickRepository)
 					ui.Button(c, "Clone repository").Disabled(a.busy).OnClick(a.startClone)
 				})
-				if len(a.recent) > 0 {
+				if paths := a.repositoryPaths(); len(paths) > 0 {
 					ui.Column(c).FillWidth().Gap(2).Padding(10, 0, 0, 0).Children(func() {
-						caption(c, "RECENT")
+						caption(c, "REPOSITORIES")
 						ui.Box(c).Height(4)
-						for i, path := range a.recent {
-							if i >= 6 {
-								break
-							}
+						for _, path := range paths {
 							c.Key("recent:" + path)
 							menuRow(c, icRepo, a.repositoryName(path), filepath.Dir(path), "", "Recent: "+path, false, !a.busy, func() { a.openRepository(path) })
 						}

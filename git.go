@@ -107,6 +107,11 @@ func parseChanges(raw string) []change {
 	return result
 }
 
+func gitCommonDirectory(ctx context.Context, dir string) (string, error) {
+	common, err := git(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	return strings.TrimSuffix(common, "\n"), err
+}
+
 func loadRepository(ctx context.Context, path string) (*repository, error) {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
@@ -125,11 +130,11 @@ func loadRepository(ctx context.Context, path string) (*repository, error) {
 		return nil, err
 	}
 	// The common directory also works when opening a linked or bare worktree.
-	common, err := git(ctx, absolute, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := gitCommonDirectory(ctx, absolute)
 	if err != nil {
 		return nil, err
 	}
-	r := &repository{Path: strings.TrimSuffix(common, "\n"), Trees: trees}
+	r := &repository{Path: common, Trees: trees}
 	r.Fetched = lastFetched(r.Path)
 	if remotes, e := git(ctx, r.Path, "remote"); e == nil {
 		r.Remotes = strings.Fields(remotes)

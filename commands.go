@@ -40,7 +40,7 @@ func (a *app) commands() []command {
 		// execute closes the dropdowns before running a command; commit must not
 		// run through one (KIZ-QA-004), so it checks them here.
 		{"commit", "Commit selected files", ui.Cmd, ui.KeyEnter, w != nil && idle && !a.repoMenu && !a.treeMenu, a.commitSelected},
-		{"refresh", "Refresh", ui.Cmd, ui.KeyR, idle && repo, a.refresh},
+		{"refresh", "Refresh", ui.Cmd, ui.KeyR, idle && (repo || a.configPath != ""), a.refresh},
 		{"fetch", "Fetch", ui.Cmd | ui.Shift, ui.KeyT, remote, func() { a.remoteAction("fetch") }},
 		{"pull", "Pull", ui.Cmd | ui.Shift, ui.KeyP, remote, func() { a.remoteAction("pull") }},
 		{"push", "Push", ui.Cmd, ui.KeyP, remote, func() { a.remoteAction("push") }},
