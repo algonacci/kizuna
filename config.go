@@ -38,6 +38,19 @@ func readPaths(path string) ([]string, error) {
 	return paths, nil
 }
 
+// existingPaths drops repositories whose folder is gone, so that a moved or
+// deleted checkout neither opens at launch nor stays in the picker. Only a
+// definite "not exist" drops a path: an unreachable drive keeps its entries.
+func existingPaths(paths []string) []string {
+	kept := paths[:0:0]
+	for _, path := range paths {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			kept = append(kept, path)
+		}
+	}
+	return kept
+}
+
 func writeRecent(path string, recent []string) error {
 	return writeJSON(path, recent)
 }

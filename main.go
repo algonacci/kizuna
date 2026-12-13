@@ -96,8 +96,9 @@ func main() {
 	a := newApp(d)
 	if path, err := recentConfigPath(); err == nil {
 		a.configPath = path
-		a.recent = readRecent(a.configPath)
-		a.registered, _ = readPaths(registeredPath(a.configPath))
+		a.recent = existingPaths(readRecent(a.configPath))
+		registered, _ := readPaths(registeredPath(a.configPath))
+		a.registered = existingPaths(registered)
 		s := readSettings(settingsPath(a.configPath))
 		a.theme, a.sidebarHidden = s.Theme, s.SidebarHidden
 	}
