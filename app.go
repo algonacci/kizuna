@@ -185,6 +185,8 @@ func (a *app) load(path string, reason int) {
 		r, err := loadRepository(a.ctx, path)
 		terminal, editor := a.host.AppNames()
 		registered, registryErr := readPaths(registeredPath(config))
+		registered = existingPaths(registered)
+		recent = existingPaths(recent)
 		var saveErr error
 		if err == nil {
 			recent = remember(recent, r.Path)
@@ -200,6 +202,7 @@ func (a *app) load(path string, reason int) {
 				a.registered = registered
 			}
 			if err != nil {
+				a.recent = recent
 				a.loadRepositoryIdentities()
 				a.report(err)
 				return
@@ -286,6 +289,7 @@ func (a *app) refresh() {
 		path := registeredPath(a.configPath)
 		go func() {
 			registered, err := readPaths(path)
+			registered = existingPaths(registered)
 			a.host.Update(func() {
 				if err == nil && a.repo == nil && !a.busy {
 					a.registered = registered

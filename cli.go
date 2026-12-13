@@ -101,7 +101,7 @@ func runCLI(ctx context.Context, args []string, stdout, stderr io.Writer, config
 		if err != nil {
 			return fail(1, err)
 		}
-		repositories := mergeRepositoryPaths(recent, registered)
+		repositories := mergeRepositoryPaths(existingPaths(recent), existingPaths(registered))
 		if *jsonOutput {
 			if err := json.NewEncoder(stdout).Encode(cliResult{Repositories: &repositories}); err != nil {
 				fmt.Fprintln(stderr, err)

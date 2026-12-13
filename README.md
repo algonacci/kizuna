@@ -132,6 +132,9 @@ or a commit message is typed but not committed.
 Recent repositories are stored in `kizuna/recent.json` under `os.UserConfigDir()`
 (`~/Library/Application Support` on macOS); the appearance choice and whether the sidebar is
 hidden are stored beside it in `kizuna/settings.json`.
+A repository whose folder no longer exists (moved or deleted) is left out of
+the picker, is not opened at launch, and drops out of `recent.json` on the next
+successful open; a drive that cannot be reached keeps its entries.
 
 ### Register cloned repositories from the CLI
 
