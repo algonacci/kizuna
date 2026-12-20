@@ -85,6 +85,9 @@ type app struct {
 	// errorText is the error banner's: it stays until dismissed, replaced,
 	// or the user runs another Git action (UI-006).
 	errorText string
+	// errorDetails shows the whole of errorText in a dialog; the banner
+	// itself keeps to one line, as Git's output can run long.
+	errorDetails bool
 	// sidebarHidden is Primary+B's.
 	sidebarHidden bool
 	history       historyState
