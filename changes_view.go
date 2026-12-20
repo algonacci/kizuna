@@ -117,10 +117,47 @@ func (a *app) diffView(c *ui.Context) {
 		a.emptyState(c, w)
 		return
 	}
-	renderDiff(c, "diff:"+a.selected+":"+a.file, a.file, a.diff, a.diffLoading, func() {
-		path := filepath.Join(w.Path, filepath.FromSlash(a.file))
-		enabled := !a.busy && !w.Prunable && !a.fileGone(w, a.file)
-		a.openButton(c, "diff-open", "file", path, enabled, func() { a.openAt(openEditor, path) })
+	ui.Column(c).Fill().Children(func() {
+		ui.Column(c).Grow(1).Basis(0).MinHeight(0).FillWidth().Children(func() {
+			renderDiff(c, "diff:"+a.selected+":"+a.file, a.file, a.diff, a.diffLoading, func() {
+				path := filepath.Join(w.Path, filepath.FromSlash(a.file))
+				enabled := !a.busy && !w.Prunable && !a.fileGone(w, a.file)
+				a.openButton(c, "diff-open", "file", path, enabled, func() { a.openAt(openEditor, path) })
+			})
+		})
+		a.worktreeActions(c, w)
+	})
+}
+
+// worktreeActions is the bar under a file's diff: what the no-changes
+// page offers, still at hand while changes are shown. View on GitHub
+// stays the status bar's alone, so the bar fits a small window.
+func (a *app) worktreeActions(c *ui.Context, w *worktree) {
+	usable := !a.busy && !w.Prunable
+	c.Key("worktree-actions")
+	ui.Row(c).FillWidth().Height(36).Shrink(0).Padding(0, 10).Gap(2).Background(panel).
+		BorderWidth(1, 0, 0, 0).BorderColor(softLine).AlignItems(ui.Center).Label("Worktree actions").Children(func() {
+		a.actionButton(c, "act-terminal", icTerminal, openLabel(a.terminalApp, "terminal"), w.Path, usable && !w.Bare, func() { a.openSelected(openTerminal) })
+		a.actionButton(c, "act-editor", icCode, openLabel(a.editorApp, "editor"), w.Path, usable && !w.Bare, func() { a.openSelected(openEditor) })
+		a.actionButton(c, "act-folder", icFolder, "Open folder", w.Path, usable, func() { a.openSelected(openFolder) })
+		a.copyPathText(c, "actions", 26)
+	})
+}
+
+// actionButton is a worktree action with its icon and word, in the look
+// of Copy path.
+func (a *app) actionButton(c *ui.Context, key string, ic *ui.SVG, word, path string, enabled bool, run func()) {
+	c.Key(key)
+	b := ui.ButtonBase(c).Height(26).Padding(0, 8).Shrink(0).Radius(smallRadius).Gap(6).Center().
+		Label(word).Tooltip(path).Disabled(!enabled).TextColor(muted).Transition(hoverFade)
+	if !enabled {
+		b.TextColor(faint)
+	} else if b.Hovered() {
+		b.Background(raised).TextColor(text)
+	}
+	pressable(c, b).OnClick(run).Children(func() {
+		ui.Icon(c, ic).FontSize(13).Shrink(0)
+		ui.Text(c, word).FontSize(11.5).FontWeight(500).SingleLine()
 	})
 }
 

@@ -432,9 +432,11 @@ func snapshots(t *testing.T, out, mode string) {
 	a.fetchFailed, a.fetchFailKey = "offline", treeKey(a.repo.Path, a.remote)
 	both("fetch-failed")
 	a.fetchFailed = ""
-	a.errorText = "git push: remote rejected main (pre-receive hook declined)"
+	a.errorText = "git push: remote rejected main (pre-receive hook declined)\nTo github.com:algonacci/kizuna.git\n ! [remote rejected] main -> main (pre-receive hook declined)\nerror: failed to push some refs to 'github.com:algonacci/kizuna.git'\nhint: Updates were rejected because the remote contains work that you do not\nhint: have locally. Integrate the remote changes (e.g. 'git pull ...') before pushing again."
 	save("error")
-	a.errorText = ""
+	a.errorDetails = true
+	both("error-details")
+	a.dismissError()
 	a.selected = a.repo.Trees[1].Path
 	a.managing = true
 	both("worktrees")

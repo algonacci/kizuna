@@ -18,6 +18,7 @@ func (a *app) view(c *ui.Context) {
 	defer a.navigationHelp(c)
 	defer a.quitDialog(c)
 	defer a.formDialogs(c)
+	defer a.errorDialog(c)
 	dark := c.Theme().Dark // the system's, before SetTheme replaces it
 	switch a.theme {
 	case themeLight:
@@ -38,7 +39,7 @@ func (a *app) view(c *ui.Context) {
 		// focus and input state to another element.
 		if a.errorText != "" {
 			c.Key("error-banner")
-			errorBanner(c, a.errorText, func() { a.errorText = "" })
+			a.errorBanner(c)
 		}
 		if a.repo == nil {
 			c.Key("welcome")
@@ -88,7 +89,11 @@ func (a *app) statusBar(c *ui.Context) {
 			dot = accent
 		}
 		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-		ui.Text(c, a.message).FontSize(11).TextColor(color).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(a.message)
+		message := a.message
+		if a.errorMessage {
+			message, _ = errorSummary(message) // the banner's Details has the rest
+		}
+		ui.Text(c, message).FontSize(11).TextColor(color).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(message)
 		page := a.remotePage()
 		if w := a.current(); w != nil {
 			pathWidth := float32(360)

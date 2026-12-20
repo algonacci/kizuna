@@ -159,3 +159,25 @@ func TestNoHandWrittenMacKeyNames(t *testing.T) {
 		}
 	}
 }
+
+// A long Git error keeps the banner to its first line; Details shows the
+// whole of it and Close puts it away without dismissing the error.
+func TestLongErrorInDetails(t *testing.T) {
+	a, _, tt := closeFixture(t)
+	a.report(errors.New("git push: remote rejected main\nerror: failed to push some refs\nhint: pull first"))
+	tt.Frame()
+	if !tt.HasText("git push: remote rejected main") || tt.HasText("hint: pull first") {
+		t.Fatalf("the banner is not one line: %v", tt.Texts())
+	}
+	click(t, tt, "Details")
+	if !tt.HasText("Error details") || !strings.Contains(strings.Join(tt.Texts(), "\n"), "hint: pull first") {
+		t.Fatalf("Details does not show the whole error: %v", tt.Texts())
+	}
+	click(t, tt, "Close")
+	if tt.HasText("Error details") || a.errorText == "" {
+		t.Fatal("Close did not just close the dialog")
+	}
+	if _, more := errorSummary("short"); more {
+		t.Fatal("a one-line error offers Details")
+	}
+}

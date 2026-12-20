@@ -279,33 +279,91 @@ func dialogButtons(c *ui.Context, fn func()) {
 	})
 }
 
+// errorSummary is the error's first non-empty line, what the banner
+// shows; more says there is more to read in Details.
+func errorSummary(message string) (summary string, more bool) {
+	message = strings.TrimSpace(message)
+	summary = message
+	if i := strings.IndexByte(message, '\n'); i >= 0 {
+		summary = strings.TrimSpace(message[:i])
+	}
+	return summary, summary != message || len([]rune(summary)) > 140
+}
+
 // errorBanner stays until it is dismissed (UI-006): an error is never
-// only the status bar's, which the next refresh rewrites.
-func errorBanner(c *ui.Context, message string, dismiss func()) {
-	ui.Row(c).FillWidth().Shrink(0).Gap(10).Padding(8, 14).Background(red.Alpha(0.12)).
+// only the status bar's, which the next refresh rewrites. It is one line
+// however long Git's output is; Details shows the rest.
+func (a *app) errorBanner(c *ui.Context) {
+	summary, more := errorSummary(a.errorText)
+	ui.Row(c).FillWidth().Shrink(0).Gap(10).Padding(6, 14).Background(red.Alpha(0.12)).
 		BorderWidth(0, 0, 1, 0).BorderColor(softLine).AlignItems(ui.Center).Label("Error").Children(func() {
 		ui.Icon(c, icAlert).FontSize(16).TextColor(red).Shrink(0)
-		ui.Text(c, message).FontSize(12.5).TextColor(text).Wrap().Grow(1).Basis(0).MinWidth(0).Selectable()
-		ui.Button(c, "Dismiss").Height(28).Shrink(0).OnClick(dismiss)
+		ui.Text(c, summary).FontSize(12.5).TextColor(text).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(summary).Selectable()
+		if more {
+			ui.Button(c, "Details").Height(28).Shrink(0).OnClick(func() { a.errorDetails = true })
+		}
+		ui.Button(c, "Dismiss").Height(28).Shrink(0).OnClick(a.dismissError)
 	})
 }
 
+func (a *app) dismissError() { a.errorText, a.errorDetails = "", false }
+
+// errorDialog is the whole error, to read, select or copy.
+func (a *app) errorDialog(c *ui.Context) {
+	open := a.errorDetails && a.errorText != ""
+	dialog(c, &open, 640, false, func() {
+		c.OnShortcut(ui.Cmd, ui.KeyW, func() { a.errorDetails = false })
+		summary, _ := errorSummary(a.errorText)
+		dialogTitle(c, "Error details", "")
+		ui.Text(c, summary).FontSize(12.5).FontWeight(600).TextColor(red).Wrap().FillWidth().Selectable()
+		ui.Scroll(c).FillWidth().MaxHeight(360).Background(canvas).Radius(6).Border(1, line).Children(func() {
+			ui.Text(c, strings.TrimSpace(a.errorText)).Font("monospace").FontSize(11.5).TextColor(text).Wrap().FillWidth().Padding(10, 12).Selectable()
+		})
+		dialogButtons(c, func() {
+			word := "Copy"
+			if showing(c, &a.copyFlash, a.copyKey("error", a.errorText)) {
+				word = "Copied"
+			}
+			ui.Button(c, word).OnClick(func() { a.copyMarked("error", a.errorText) })
+			ui.PrimaryButton(c, "Close").OnClick(func() { a.errorDetails = false })
+		})
+	})
+	if !open {
+		a.errorDetails = false
+	}
+}
+
+// markIcon draws a status mark's glyph on the 24-unit grid's centre, so it
+// sits in the middle of its square; a text glyph sits on the font's
+// baseline and side bearings instead and ends up off centre.
+func markIcon(body string) *ui.SVG {
+	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">` + body + `</svg>`))
+}
+
+var (
+	markAdded    = markIcon(`<path d="M12 6v12M6 12h12"/>`)
+	markDeleted  = markIcon(`<path d="M6 12h12"/>`)
+	markModified = markIcon(`<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>`)
+	markRenamed  = markIcon(`<path d="M6 12h12m-5-5 5 5-5 5"/>`)
+	markConflict = markIcon(`<path d="M12 5.5v8M12 18.5v.01"/>`)
+)
+
 // statusMark is GitHub Desktop's small square file-status symbol.
 func statusMark(c *ui.Context, code string) {
-	symbol, color, name := "•", amber, "Modified"
+	symbol, color, name := markModified, amber, "Modified"
 	switch t := strings.TrimSpace(code); {
 	case t == "??":
-		symbol, color, name = "+", green, "New file"
+		symbol, color, name = markAdded, green, "New file"
 	case strings.Contains(t, "U") || t == "AA" || t == "DD":
-		symbol, color, name = "!", red, "Conflicted"
+		symbol, color, name = markConflict, red, "Conflicted"
 	case strings.Contains(t, "D"):
-		symbol, color, name = "−", red, "Deleted"
+		symbol, color, name = markDeleted, red, "Deleted"
 	case strings.Contains(t, "R"):
-		symbol, color, name = "→", accentInk, "Renamed"
+		symbol, color, name = markRenamed, accentInk, "Renamed"
 	case strings.Contains(t, "A"):
-		symbol, color, name = "+", green, "Added"
+		symbol, color, name = markAdded, green, "Added"
 	}
 	ui.Box(c).Size(15, 15).Shrink(0).Radius(4).Border(1, color.Alpha(0.75)).Center().Tooltip(name).Children(func() {
-		ui.Text(c, symbol).FontSize(11.5).FontWeight(700).TextColor(color)
+		ui.Icon(c, symbol).FontSize(11).TextColor(color)
 	})
 }
